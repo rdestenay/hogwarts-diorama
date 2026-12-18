@@ -24,7 +24,7 @@ void main(){float z0=texture2D(d,v).r;F=f;if(F<0.){F=lin(texture2D(d,vec2(.5)).r
 vec3 f(vec3 x){const float m=.20,l=.31,s0=m+l,s1=m+(1.-m)*l,cp=1./(1.-s1);vec3 w0=1.-smoothstep(0.,m,x),w2=step(s1,x);vec3 t=m*pow(x/m,vec3(1.15)),e=1.-(1.-s1)*exp(-cp*(x-s1));return mix(mix(x,t,w0),e,w2);}
 void main(){vec3 c=dec(texture2D(tS,v).rgb)+uH*texture2D(tH,v).rgb;c=clamp(c,0.,200.)*uE;
  // une lueur très vive vire au clair au lieu de rester d'une seule couleur ; puis étalonnage : uG = (saturation, vert vers olive, ombres bleues, lumières chaudes)
- float mx=max(c.r,max(c.g,c.b));c=mix(c,vec3(mx),.45*smoothstep(1.,7.,mx));c=f(c);float y=dot(c,vec3(.2126,.7152,.0722)),ve=max(0.,c.g-max(c.r,c.b));c+=ve*uG.y*vec3(.42,-.30,.06);c=mix(vec3(y),c,uG.x);c*=1.+uG.z*(1.-smoothstep(0.,.35,y))*vec3(-.10,-.01,.14)+uG.w*smoothstep(.25,.9,y)*vec3(.04,.008,-.06);c=clamp(c,0.,1.);
+ float mx=max(c.r,max(c.g,c.b));c=mix(c,vec3(mx),.25*smoothstep(1.,7.,mx));c=f(c);float y=dot(c,vec3(.2126,.7152,.0722)),ve=max(0.,c.g-max(c.r,c.b));c+=ve*uG.y*vec3(.42,-.30,.06);c=mix(vec3(y),c,uG.x);c*=1.+uG.z*(1.-smoothstep(0.,.35,y))*vec3(-.10,-.01,.14)+uG.w*smoothstep(.25,.9,y)*vec3(.04,.008,-.06);c=clamp(c,0.,1.);
  c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));c*=1.-uA*smoothstep(.55,1.,v.y);float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;gl_FragColor=vec4(c+n/255.,1.);}` }));
   }
   taille(w, h, msaa = 4) { if (w === this.w && h === this.h && msaa === this.msaa) return; this.w = w; this.h = h; this.msaa = msaa; for (const c of this.cibles.values()) c.dispose(); this.cibles.clear(); this.fl?.dispose(); this.fl = null; this.bloom.setSize(w/2, h/2); }
@@ -37,7 +37,7 @@ void main(){vec3 c=dec(texture2D(tS,v).rgb)+uH*texture2D(tH,v).rgb;c=clamp(c,0.,
   // top of the image slightly deeper across the full width, like a gradient filter: the white title stays readable, without a stain around it (a = 0: nothing)
   coin(a) { this.q.material.uniforms.uA.value = a ? .12 : 0; }
   // calibration: s = 4 season weights, n = night (0 to 1)
-  saison(s, n) { const m = (a, nu) => { const j = a.reduce((x, v, i) => x+v*s[i], 0); return j+(nu-j)*n; }; this.q.material.uniforms.uG.value.set(m([1.02, 1.10, 1.02, 1.02], .92), m([.5, .65, .3, .2], .2), m([.5, .5, .45, .9], .8), m([.8, .9, 1, 1], 0)); this.expo = m([.90, .97, .88, .74], 1.0); }
+  saison(s, n) { const m = (a, nu) => { const j = a.reduce((x, v, i) => x+v*s[i], 0); return j+(nu-j)*n; }; this.q.material.uniforms.uG.value.set(m([1.02, 1.10, 1.02, 1.02], 1.06), m([.5, .65, .3, .2], .2), m([.5, .5, .45, .9], .8), m([.8, .9, 1, 1], 1.8)); this.expo = m([.90, .97, .88, .74], 1.0); }
   // depth blur: active only if a value is requested; the targets are rebuilt (with readable depth) on change
   flouPasse(c, cam) {
     const u = this.fm.uniforms, R = this.R;
@@ -49,6 +49,6 @@ void main(){vec3 c=dec(texture2D(tS,v).rgb)+uH*texture2D(tH,v).rgb;c=clamp(c,0.,
     const on = this.flou > 0; if (on !== this.dep) { this.dep = on; for (const c of this.cibles.values()) c.dispose(); this.cibles.clear(); }
     const R = this.R, c = this.cible(n), u = this.q.material.uniforms; R.setRenderTarget(c); R.render(scene, cam); const halo = this.force > .02;
     const src = on ? this.flouPasse(c, cam) : c;
-    if (halo) this.halo(c.texture); u.tS.value = src.texture; u.tH.value = halo ? this.bloom.renderTargetsHorizontal[0].texture : this.noir; u.uH.value = halo ? this.force : 0; u.uE.value = this.expo; R.setRenderTarget(null); this.q.render(R); return c;
+    if (halo) this.halo(c.texture); u.tS.value = src.texture; u.tH.value = halo ? this.bloom.renderTargetsHorizontal[0].texture : this.noir; u.uH.value = halo ? this.force*1.3 : 0; u.uE.value = this.expo; R.setRenderTarget(null); this.q.render(R); return c;
   }
 }

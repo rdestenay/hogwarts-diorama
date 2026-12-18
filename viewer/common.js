@@ -19,7 +19,7 @@ export const CIEL = `
 uniform vec3 uHorizon,uZenith,uAstre,uSoleil,uLueur,uAmbHaut,uAmbBas,uDirect;uniform float uAir,uBrume,uVallee,uNuit,uNoel,uNeige,uTemps,uProf,uCouvert,uMouille,uOmbreN,uDerive,uPluie,uArc,uNuages;uniform vec4 uSaison,uEclair;
 vec3 cielBas(vec3 d){float t=pow(clamp(max(d.y,0.)*1.9,0.,1.),.55);vec3 c=mix(uHorizon,uZenith,t);float s=max(dot(d,uSoleil),0.);return c+uLueur*(.45*pow(s,5.)+.5*pow(s,28.))*(1.-.9*uCouvert);}
 // lointain : rien sur tout le site du château (distance à la caméra ou au château, la plus petite), puis les collines s'éclaircissent et refroidissent vers la couleur du ciel du moment
-vec3 brume(vec3 c,vec3 r,float oy){vec3 w=cameraPosition+r;float dd=min(length(r),length(w.xz-vec2(.5,-.25))),a=min(uBrume,.85)*smoothstep(1.3,8.,dd);vec3 ci=uHorizon*.72+uZenith*.45+uLueur*.08;float air=uAir*(1.-exp(-max(dd-.8,0.)*.42));c=mix(c,ci*.5,.85*uProf*smoothstep(1.6,4.5,dd));
+vec3 brume(vec3 c,vec3 r,float oy){vec3 w=cameraPosition+r;float dd=min(length(r),length(w.xz-vec2(.5,-.25))),a=min(uBrume,.85)*smoothstep(1.3,8.,dd);vec3 ci=uHorizon*.72+uZenith*.45+uLueur*.08;float air=uAir*(1.-exp(-max(dd-.8,0.)*.42));c=mix(c,(ci+uProf*vec3(.012,.005,.001))*.8,.85*uProf*smoothstep(1.2,3.6,dd));
  c=mix(c,vec3(dot(c,vec3(.3,.55,.15))),.30*air);c=mix(c,ci,.14*air);          // perspective de l'air : le fond perd un peu de couleur et prend la teinte du ciel, jamais le château (distance au château) ni le premier plan
  if(a<=0.)return c;return mix(c,ci,a);}`;
 // hard shadows: five fixed samples, then a tightened edge. Crisp, with no stair-stepping or moving grain. LARGE: slightly more spread out on the terrain, whose walls are almost parallel to the sun.

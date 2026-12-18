@@ -2,8 +2,8 @@
 import { THREE, U, COD, BRUIT, CIEL, CIBLE, va, liss, mel } from './common.js';
 import { Nuages } from './clouds.js';
 const PAL = [ // sun height (°): zenith, horizon, ambient high, ambient low, direct light
- [-16, [.0022,.0072,.021], [.008,.030,.066], [.020,.040,.078], [.010,.013,.022], [0,0,0]],
- [-9,  [.005,.015,.045], [.034,.064,.118], [.036,.060,.115], [.016,.018,.028], [0,0,0]],
+ [-16, [.0004,.0070,.020], [.0015,.026,.058], [.010,.038,.075], [.008,.013,.022], [0,0,0]],
+ [-9,  [.001,.014,.042], [.012,.056,.112], [.016,.056,.112], [.012,.018,.030], [0,0,0]],
  [-3.5,[.04,.08,.21], [.52,.29,.22], [.19,.22,.37], [.08,.072,.075], [0,0,0]],
  [1,   [.10,.18,.40], [.98,.55,.30], [.36,.37,.56], [.17,.135,.115], [1.5,.55,.18]],
  [8,   [.15,.28,.58], [.95,.72,.50], [.52,.58,.88], [.33,.27,.24], [3.0,1.80,.92]],
@@ -59,7 +59,7 @@ void main(){vec3 d=normalize(vD);vec3 c=cielBas(d);float y=max(d.y,0.);
     const p = (T) => T.reduce((s, x, i) => s+x*e.saison[i], 0), dec = p(DECL), S0 = direction(e.heure, dec), el = mel(pl[2], Math.asin(S0.y)*180/Math.PI, film), S = vers(pl).lerp(S0, film).normalize(), cv = U.uCouvert.value = va(p(COUV)+(e.couvert ?? 0), 0, 1), jour = liss(-7, 14, el), [ze, ho, ah, ab, di] = teinte(teinte(palette(el), AUBE, e.saison, pl[3]*(1-film)), SOIR, e.saison, pl[4]*(1-film)), gris = (a, b, t) => a.map((x, i) => mel(x, b[i], t));
     const g = k => k.map(x => x*mel(.03, 1, jour)), nb = liss(.15, .95, cv), ton = c => { const m = (c[0]+c[1]+c[2])/3; return c.map(x => mel(1, x/Math.max(m, 1e-4), .4)); }; let z = gris(ze, g([.60,.69,.77]).map((x, i) => x*ton(ze)[i]), nb), h = gris(ho, g([.76,.82,.86]).map((x, i) => x*ton(ho)[i]), nb), H = gris(ah, g([1.0,1.09,1.18]), nb*jour), B = gris(ab, g([.55,.585,.63]), nb*jour), D = di.map(x => x*(1-.88*nb)); B = gris(B, [.50,.53,.60], .85*e.neige*jour); { const kd = e.direct ?? 1, ka = e.ambiante ?? 1; D = D.map(x => x*kd); H = H.map(x => x*ka); B = B.map(x => x*ka); }          // weather: e.couvert (added to the season), e.brume, e.direct, e.ambiante (multipliers)
     const nuit = 1-liss(-7, 5, el), L = direction((e.heure+12.8+9.2)%24, 12); if (L.y < .25) { L.y = .25; L.normalize(); } L.lerp(vers(LUNE), 1-film).normalize(); const lune = liss(-4, -10, el); let A = S;
-    if (el < -3.5) { A = L; D = [.075, .105, .18].map(x => x*lune*(1-.5*nb)); }
+    if (el < -3.5) { A = L; D = [.026, .042, .078].map(x => x*lune*(1-.5*nb)); }
     const v = (u, a) => u.value.set(...a); v(U.uZenith, z); v(U.uHorizon, h); v(U.uAmbHaut, H); v(U.uAmbBas, B); v(U.uDirect, D); U.uSoleil.value.copy(S); U.uLune.value.copy(L); U.uAstre.value.copy(A); const lu = liss(-9, 0, el)*(1-.75*liss(6, 35, el)); v(U.uLueur, [1.15*lu, .52*lu, .20*lu]);
     U.uNuit.value = nuit; U.uProf.value = liss(-5, -13, el); U.uEtoiles.value = liss(-5, -13, el)*(1-.85*nb); U.uNeige.value = e.neige; U.uSaison.value.set(...e.saison); U.uFeuilles.value = va(1-e.saison[3]*1.15, 0, 1); const b = e.brume ?? 1;
     U.uBrume.value = (.42+.06*liss(14, 2, el)-.08*nuit+.35*nb)*b; U.uVallee.value = 0; this.nuages.regle(cv+(U.uNuages?.value ?? 0), nuit);

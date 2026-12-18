@@ -11,7 +11,7 @@
 })();
 
 (() => {
-  const PUBLICS = ["qualite", "saison", "season", "moment", "heure", "weather", "vue", "cam", "mode", "carte", "opacite", "ui", "az", "el", "dist", "cible", "fov"], q = new URLSearchParams(location.search), garde = new URLSearchParams();
+  const PUBLICS = ["qualite", "quality", "saison", "season", "moment", "heure", "hour", "weather", "vue", "view", "cam", "mode", "carte", "opacite", "opacity", "ui", "az", "el", "dist", "cible", "target", "fov"], q = new URLSearchParams(location.search), garde = new URLSearchParams();
   for (const [k, v] of q) if (PUBLICS.includes(k)) garde.append(k, v);
   if (garde.toString() !== q.toString()) history.replaceState(history.state, '', location.pathname + (garde.size ? '?' + garde : '') + location.hash);
   const RENVOIS = { '/profondeur_mono/model.json': '../data/model.json', '/quidditch_3d/cameras_teaser.json': '../data/cameras_teaser.json' };

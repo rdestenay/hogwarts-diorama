@@ -7,6 +7,7 @@ export const FAC = Q.get('facette') !== '0';
 const QUALITE = Q.get('facette') === 'bas' || (Q.get('qualite') ?? (() => { try { return localStorage.getItem('qualite'); } catch { return null; } })()) === 'basse';
 const hash = (a, b = 0, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const alea = graine => { let s = graine*2654435761 >>> 0 || 1; return () => (s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x6D2B79F5 >>> 0, ((s ^ (s >>> 13)) >>> 0) / 4294967296); };
+const vn = (x, z, e = 70) => { const a = x*293/e, b = z*293/e, i = Math.floor(a), j = Math.floor(b), u = a-i, v = b-j, S = t => t*t*(3-2*t), h = (p, q) => hash(p, q, 77); return h(i, j)*(1-S(u))*(1-S(v))+h(i+1, j)*S(u)*(1-S(v))+h(i, j+1)*(1-S(u))*S(v)+h(i+1, j+1)*S(u)*S(v); };          // smooth value noise, one cell = e metres
 const liss = (a, b, x) => { x = Math.min(1, Math.max(0, (x-a)/(b-a))); return x*x*(3-2*x); };
 export const ROCFAC = 'mix(P_ROCHE_S,P_ROCHE*1.12,.62)*vec3(.62,.78,1.0)*.85';          // the same cold grey for the rocky ground and the blocks
 function matiere(cle) {
@@ -16,7 +17,7 @@ function matiere(cle) {
     couleur: `vec3 q=pM*293.;vec3 nF=normalize(cross(dFdx(pM),dFdy(pM)));if(dot(nF,relM)>0.)nF=-nF;float r=vT.y;
  vec3 ro=${ROCFAC}*(.88+.24*r)*mix(vec3(.92,.95,1.0),vec3(1.03,1.03,1.03),smoothstep(-.1,.9,nF.y));
  vec3 c=ro;float ru=1.;c=neigeS(c,q,nF,1.,.62,9.,ru);rugosite=ru;diffuseColor.rgb=c;`,
-    sortie: `vec2 ul=(pM.xz-uLumCadre.xy)/uLumCadre.zw;vec3 lS=texture2D(uLumSol,ul).rgb;float mL=max(lS.r,lS.g);lS*=mix(1.,mL*mL/(mL*mL+.5),uNeige);outgoingLight+=diffuseColor.rgb*lS/(1.+mL*(.5+2.2*uNeige))*mix(1.9,1.15,uNeige)*uNuit;` });
+    sortie: `vec2 ul=(pM.xz-uLumCadre.xy)/uLumCadre.zw;vec3 lS=texture2D(uLumSol,ul).rgb;float mL=max(lS.r,lS.g);lS*=mix(1.,mL*mL/(mL*mL+.5),uNeige);outgoingLight+=diffuseColor.rgb*lS/(1.+mL*(.5+2.2*uNeige))*mix(1.9,1.15,uNeige)*uNuit*(1.-.35*uProf);` });
 }
 let EMP = null;          // distance to buildings (m), 1.17 m grid (emprise_roc.py)
 const dist = (x, z) => { if (!EMP) return 99; const j = Math.floor((x-EMP.X0)/EMP.PAS), i = Math.floor((z-EMP.Z0)/EMP.PAS); return i < 0 || j < 0 || i >= EMP.n[0] || j >= EMP.n[1] ? 99 : EMP.d[i*EMP.n[1]+j]/10; };
@@ -103,7 +104,11 @@ function planBlocs(brut, m) {
   const libre = (c, sz, f, marge = MARGE) => { if (!empOK(c, sz, marge)) return false; const a = Math.floor(c.x*M/20), b = Math.floor(c.z*M/20); for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (const p of grille.get((a+u)+','+(b+v)) ?? []) if (Math.hypot(p.c.x-c.x, p.c.z-c.z)*M < f*(p.sz+sz)) return false; return true; };
   const ajoute = (c, sz, gros) => { const p = { c, sz, gros }; poses.push(p); const k = cle(c.x, c.z); (grille.get(k) ?? grille.set(k, []).get(k)).push(p); };
   const st = G.filter(c => c.steep), laps = st.map(c => c.lap).sort((a, b) => a-b), LAPG = laps[Math.floor(laps.length*.7)] ?? 0, cand = st.map(c => ({ c, sc: c.a+25*c.lap+R()*10 })).sort((p, q) => q.sc-p.sc), taille = QUALITE ? [[16, 12, 9], [11, 9]] : [[14, 11, 8, 6], [9, 7, 5.5]];
-  for (const { c } of cand) { if (poses.length >= (QUALITE ? 1500 : 4000)) break; for (const sz of c.lap > LAPG ? taille[0] : taille[1]) { if (fr(c, sz/2) >= .42 && libre(c, sz, .27)) { ajoute(c, sz, true); break; } } }
+  for (const { c } of cand) { if (poses.length >= (QUALITE ? 1500 : 4000)) break;
+    const nv = vn(c.x, c.z), w = c.a >= 52 ? 1 : liss(.42, .62, nv)*liss(40, 50, c.a);          // true rock face (> 52°): always; medium slope: in patches, with density falling off towards the edges
+    if (R() > w) { if (c.a < 50 && nv > .28 && nv < .45 && R() < .05) { const sz = 16+R()*5; if (libre(c, sz, .35)) ajoute(c, sz, true); } continue; }          // a few large isolated boulders at the forest edge
+    const tl = c.lap > LAPG ? taille[0] : taille[1], ordre = R() < .45 ? tl.slice().sort(() => R()-.5) : tl;          // mixed sizes: the order of attempts varies
+    for (const sz of ordre) { if (fr(c, sz/2) >= .42 && libre(c, sz, .27)) { ajoute(c, sz, true); break; } } }
   const ng = poses.length; if (!QUALITE) { const pied = G.filter(c => c.a > 26 && c.a < seuil+4 && !c.steep && c.lap >= 0 && brut(c.x, c.z) > Y_LAC+.0004 && fr(c, 14) > .25).sort(() => R()-.5); for (const c of pied) { if (poses.length >= ng+ng*.35) break; const sz = 2+R()*3; if (libre(c, sz, .45)) ajoute(c, sz, false); } }
   // wall-foot slabs: the rock comes right up to the wall, its top 15 cm above the ground; 1 m margin for doors, stairs and paths
   const bandeOK = c => c.a < 30 && dist(c.x, c.z) < 14 && dist(c.x, c.z) >= 1 && fr(c, 12) > .12 && c.y > Y_LAC+.0004;
@@ -137,6 +142,18 @@ function enLac(lac, x, z, marge) {          // inside the lake outline, or withi
   let dedans = false, dmin = 1e9; for (let i = 0, n = lac.length; i < n; i++) { const [a, b] = lac[i], [c, e] = lac[(i+1)%n]; if (b > z !== e > z && x < (c-a)*(z-b)/(e-b)+a) dedans = !dedans; const u = c-a, v = e-b, t = Math.max(0, Math.min(1, ((x-a)*u+(z-b)*v)/(u*u+v*v || 1))); dmin = Math.min(dmin, Math.hypot(x-a-t*u, z-b-t*v)); }
   return dedans || dmin*M < marge;
 }
+// bare slopes around the flying lesson (outside the zone's footprint): trees added in patches, after camera 5 (wooded slope behind the lawn)
+function boise(t) {
+  const m = t.meta, cx = .30, cz = .70, r = .75, pas = 5.5/M, L = [], R = alea(31), X1 = m.X0+m.n[1]*m.PAS-.03, Z1 = m.Z0+m.n[0]*m.PAS-.03;
+  for (let x = cx-r; x < cx+r; x += pas) for (let z = cz-r; z < cz+r; z += pas) {
+    const px = x+(R()-.5)*pas*.8, pz = z+(R()-.5)*pas*.8; if (Math.hypot(px-cx, pz-cz) > r || px < m.X0+.03 || pz < m.Z0+.03 || px > X1 || pz > Z1) continue;
+    if (px > .41282-30/M && px < .41282+58/M && pz > .5505-16/M && pz < .5505+80/M) continue;          // footprint of the flying-lesson zone, left untouched
+    const y = t.hauteur(px, pz), e = 1.5/M, g = Math.atan(Math.hypot((t.hauteur(px+e, pz)-t.hauteur(px-e, pz))/(2*e), (t.hauteur(px, pz+e)-t.hauteur(px, pz-e))/(2*e)))*57.3;
+    if (!(y > Y_LAC+.002) || g > 36 || dist(px, pz) < 6) continue;
+    const f = vn(px, pz, 110), lis = vn(px+7, pz-3, 40), p = liss(.18, .42, f)*(.6+.4*lis)*(1-.5*g/36)*(1-.6*liss(.45, .18, Math.hypot(px-(.41282+.1), pz-(.5505+.13)))); if (R() > p) continue;
+    const k = R(), sorte = vn(px, pz, 90) > .45 ? (k < .85 ? 0 : 1) : (k < .25 ? 0 : 1), H = sorte === 0 ? .030+.018*R() : .026+.016*R(); L.push(px, pz, y, H, H*(sorte === 1 ? .33 : .21), sorte, -2); }
+  return Float32Array.from(L);
+}
 export function prepareFacette(t) {
   const lac = t.meta.lac, aLac = new Map(); let lacN = 0;
   const filtre = (k, test) => { const a = t[k]; if (!a || !a.length) return 0; const keep = new Float32Array(a.length); let n = 0, ret = 0; for (let o = 0; o+6 < a.length; o += 7) { if (test(a[o], a[o+1], a[o+4])) { ret++; continue; } keep.set(a.subarray(o, o+7), n); n += 7; } t[k] = keep.slice(0, n); return ret; };
@@ -144,8 +161,9 @@ export function prepareFacette(t) {
   const lacFin = (x, z) => t.hauteurFine(x, z) < Y_LAC+3/M && enLac(lac, x, z, 2);
   let n0 = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (lacFin(a[o], a[o+1])) n0++; }
   journal(`arbres dans le lac ou à moins de 2 m de la rive, relief d'origine (page sans facettes) : ${n0}`);
-  if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
+  const ajout = FAC ? boise(t) : null; if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
   for (const k of ['arbres', 'foret']) { const r = filtre(k, (x, z, rr) => { tot++; if (surLac(x, z)) { lacN++; return true; } if (x*M > 15 && x*M < 40.5 && z*M > -116 && z*M < -34) { bandeN++; return true; } if (pl.bande(x, z)) { bandeN++; return true; } { const q = pl.poses.find(p => dansBloc(p, x, z, 2.5/M+rr)); if (q) { if (blocN < 2) journal(`debug arbre ${x.toFixed(4)},${z.toFixed(4)} r=${rr} dans bloc sz=${q.sz} gros=${q.gros} dalle=${q.dalle} c=${q.c.x.toFixed(4)},${q.c.z.toFixed(4)} X=${q.X.x.toFixed(2)},${q.X.z.toFixed(2)} Z=${q.Z.x.toFixed(2)},${q.Z.z.toFixed(2)}`); blocN++; return true; } } return false; }); }
+  if (ajout) { const keep = []; for (let o = 0; o < ajout.length; o += 7) if (!pl.poses.some(p => dansBloc(p, ajout[o], ajout[o+1], 2.5/M)) && !surLac(ajout[o], ajout[o+1])) keep.push(...ajout.slice(o, o+7)); const f = t.foret, n = new Float32Array(f.length+keep.length); n.set(f); n.set(keep, f.length); t.foret = n; journal(`reboisement des pentes autour du cours de vol : ${keep.length/7} arbres ajoutés`); }
   let reste = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (pl.poses.some(p => dansBloc(p, a[o], a[o+1], 0)) || surLac(a[o], a[o+1])) reste++; }
   journal(`facettes : ${pl.poses.length} blocs (${pl.ng} gros), arbres retirés : ${blocN} sous les blocs, ${bandeN} dans la bande au pied des murs, ${lacN} dans le lac ou sur la rive (sur ${tot}) ; arbres restant dans un bloc ou dans le lac : ${reste}`);
   // ground drawn above a castle floor: cells of 1.17 m, target 0

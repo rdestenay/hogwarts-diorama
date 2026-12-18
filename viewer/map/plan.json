@@ -8,8 +8,8 @@
  "metres_par_unite": 0.293,
  "note": "projection orthogonale, nord en haut ; u=(x-x0)/(x1-x0), v=(z-z0)/(z1-z0)",
  "nb_hachures": 518,
- "arbres": 3497,
- "ponts_px": 13108,
+ "arbres": 3498,
+ "ponts_px": 13299,
  "nb_batiments": 172,
  "pistes": [
   {

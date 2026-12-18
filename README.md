@@ -4,6 +4,8 @@ An interactive 3D model of the castle and its grounds, viewable in any recent we
 
 **[Open the viewer](https://rdestenay.github.io/hogwarts-diorama/)**
 
+**[Making of](https://rdestenay.github.io/hogwarts-diorama/making-of/)**: how the model was built from the film stills, step by step.
+
 - Drag to orbit, scroll to zoom, right-drag to pan; press `?` in the viewer for all controls.
 - Seasons, times of day and weather can be changed from the on-screen menus.
 - The Marauder's Map shows the grounds from above, with the places of interest.

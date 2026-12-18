@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Making of: a 3D reconstruction of the Hogwarts castle from a few promo shots</title>
+<meta name="description" content="How a diorama-style 3D model of the castle was built from a handful of promotional shots: camera solving, depth estimation, segmentation, procedural modelling, terrain and a web viewer.">
+<link rel="stylesheet" href="making_of.css">
+</head>
+<body>
+<header>
+<h1>Making of</h1>
+<p>Rebuilding the castle of the HBO series in 3D, from a handful of promotional shots to a diorama-style web viewer. This page follows the whole process, including the approaches that were dropped.</p>
+</header>
+<nav>
+<a href="#start">Start</a><a href="#cameras">Cameras</a><a href="#depth">Depth</a><a href="#segmentation">Segmentation</a><a href="#castle">Castle</a><a href="#terrain">Terrain</a><a href="#viewer">Viewer</a><a href="#extras">Extras</a><a href="#checks">Checks</a><a href="#lessons">Lessons</a>
+</nav>
+<main>
+
+<section id="start">
+<h2><span>1</span>Starting point</h2>
+<p>The only material is a short set of promotional shots of the castle: a night view from the lake, an aerial view in the snow, a silhouette at night, a flight past the towers, a view from the lawn, a close aerial pass over the main hall, and a snowy courtyard. Each shot shows the castle from a different side, at a different time of day and with a different lens. None of them comes with any data: no plan, no camera position, no focal length.</p>
+<p>The goal is a single consistent 3D castle that looks right from every one of these viewpoints, and that can then be explored freely. The shots were chosen because together they cover most sides of the building and the terrain: west across the lake (night), east from above (snow), north (night), south-east (flight), south (lawn), and two close aerial views from above.</p>
+<figure><img src="images/cmp_1.webp" alt="Night view across the lake: film frame above, model below" loading="lazy"><figcaption>Shot 1, across the lake at night. Top: film frame. Bottom: the final model seen from the recovered camera.</figcaption></figure>
+<div class="grid">
+<figure><img src="images/cmp_2.webp" alt="Aerial view in the snow: film and model" loading="lazy"><figcaption>Shot 2, aerial view from the east in the snow.</figcaption></figure>
+<figure><img src="images/cmp_6.webp" alt="Close aerial view over the main hall: film and model" loading="lazy"><figcaption>Shot 6, close aerial pass over the main hall. This is the sharpest and most reliable shot, and the reference for the others.</figcaption></figure>
+</div>
+<p class="credit">Film stills © HBO / Warner Bros., shown for reference in this non-commercial fan project.</p>
+</section>
+
+<section id="cameras">
+<h2><span>2</span>Recovering the cameras</h2>
+<p>Before anything can be modelled, each shot needs a camera: a position, an orientation and a focal length in a common coordinate system. Everything else depends on this step. It was done with two home-made tools and a solver.</p>
+<h3>Camera tool</h3>
+<p>In the first tool, each frame is annotated in two ways. Lines that are parallel in the real building (horizontal cornices, vertical towers) are drawn and grouped by direction; their vanishing points give the orientation and the focal length of that frame. Then named points (a tower tip, a roof corner, a bridge end) are placed on each frame, with the same name wherever the same feature is visible. A suspect-point view compares each point with a monocular depth estimate and flags the ones that disagree.</p>
+<figure><img src="images/tool_camera.webp" alt="Camera tool: a frame with named points and the list of suspect points" loading="lazy"><figcaption>The camera tool on shot 1: named points (circles) and their disagreement with the depth estimate. The interface is in French.</figcaption></figure>
+<h3>Solver</h3>
+<p>A solver then takes all named points and finds, for every frame, the camera that makes them line up: essential matrix between pairs, then bundle adjustment over all frames. It was run about a dozen times (versions v2 to v11); each run showed which points were wrong, and those were fixed or removed before the next run. The unit of the final coordinate system is about 293 m.</p>
+<figure><img src="images/solver_errors.webp" alt="Six frames with reprojection errors drawn as short lines" loading="lazy"><figcaption>Reprojection errors of one solver run. Short lines show how far each point lands from where it was placed. Sharp frames end up at 2 to 3 px RMS; the blurry flight shot (image 4) stays far worse, at about 24 px.</figcaption></figure>
+<div class="note">Camera 1 and camera 4 stayed approximate (10 to 20 px of error): camera 4 is motion-blurred and camera 1 is dark. Camera 6 was kept as the reference, then 2 and 3.</div>
+</section>
+
+<section id="depth">
+<h2><span>3</span>Estimating depth: one image or several</h2>
+<p>The solver gives cameras but not shapes. To place buildings at the right distance, two families of depth estimation were tried.</p>
+<h3>Approach A: monocular depth estimation</h3>
+<p>A monocular depth estimation model (Depth Anything V2, Large) predicts a depth map from a single frame. It always returns a complete, smooth map with sharp silhouettes. But the values are only relative (inverse depth, up to an unknown scale and offset), and nothing guarantees that two frames agree.</p>
+<figure><img src="images/depth_mono_cam6.webp" alt="Aerial frame above and its colour-coded depth map below" loading="lazy"><figcaption>Monocular depth on shot 6. Warm is near, cool is far. Silhouettes are clean, even for the spires.</figcaption></figure>
+<p>To make the values usable, each map is fitted to the simple 3D model of that frame with <code>1/z = a·d + b</code> (two parameters per camera, scale and offset), with a robust loss so that badly placed objects do not drag the fit. Four variants were compared (constant, scale only, affine, affine plus a tilted plane) to see what each parameter brings. The fitted depth is then compared with the model, pixel by pixel, to show where the model is too near or too far.</p>
+<figure><img src="images/depth_error_cam6.webp" alt="Film frame and a depth difference map in red and blue" loading="lazy"><figcaption>Depth difference on shot 6 (median error 3.8%, 98% of pixels within 18%). Blue: the estimate says the surface is nearer than the model; red: farther.</figcaption></figure>
+<figure><img src="images/depth_error_sheet.webp" alt="Depth difference maps for the other cameras" loading="lazy"><figcaption>The same map for the other shots. Agreement is good on the sharp aerial frames and weaker on the dark and distant ones (for example 11.7% median error on shot 5). Labels are in French.</figcaption></figure>
+<h3>Approach B: parallax from the clips</h3>
+<p>The shots are short clips, so the camera moves. Features (SIFT) are matched between frames, the relative camera motion is estimated, and a plane-sweep stereo gives a dense depth map; several frames can be fused into one point cloud. In principle this is real geometry rather than a guess.</p>
+<figure><img src="images/depth_parallax_cam6.webp" alt="Frame and a parallax depth map with many holes" loading="lazy"><figcaption>Parallax depth for the same shot. It is much patchier: holes on flat or repetitive stone, noise on edges.</figcaption></figure>
+<figure><img src="images/parallax_cloud.webp" alt="Point cloud of the castle seen from four directions" loading="lazy"><figcaption>Point cloud from a single frame and from seven frames fused, seen from several sides.</figcaption></figure>
+<table>
+<tr><th></th><th>Monocular</th><th>Parallax</th></tr>
+<tr><td>Coverage</td><td>Every pixel, smooth</td><td>Patchy; fails on flat, dark or blurred areas</td></tr>
+<tr><td>Scale</td><td>Relative only, fitted per frame</td><td>Consistent inside a clip, unknown absolute scale</td></tr>
+<tr><td>Needs camera motion</td><td>No</td><td>Yes (several clips barely move, others are dark)</td></tr>
+<tr><td>Fine steps (terraces, stairs)</td><td>Smoothed away</td><td>Visible</td></tr>
+</table>
+<p><strong>What was kept.</strong> The monocular maps became the main tool for checking the model: they show what is missing or misplaced in each shot. Parallax was kept where it adds something the monocular map cannot give: the heights of the courtyard floors seen in shot 6 (calibrated against the walls of the model), and the distance of the far shore of the lake. Neither was used as a direct source of triangles; the castle itself is modelled by hand (section 5).</p>
+<figure><img src="images/planes_segmentation.webp" alt="Frame next to coloured planar segments" loading="lazy"><figcaption>An early test: segmenting the parallax depth into planes to extract wall and roof primitives. It found the big surfaces but not the fine detail, which is why modelling stayed manual.</figcaption></figure>
+</section>
+
+<section id="segmentation">
+<h2><span>4</span>Segmentation: what is in each image</h2>
+<p>For the landscape, the question is different: which part of each frame is lake, sky, cliff, castle, forest, road, rock or lawn? A second tool lets one paint these classes over each frame. Classes also carry a height when they are flat ground (lake level, the quidditch pitch, each castle courtyard).</p>
+<figure><img src="images/mask_cam6.webp" alt="Frame and its painted class mask" loading="lazy"><figcaption>Shot 6 and its painted classes.</figcaption></figure>
+<div class="grid">
+<figure><img src="images/mask_cam1.webp" alt="Shot 1 and mask" loading="lazy"><figcaption>Shot 1: lake, boats, cliff, trees, text.</figcaption></figure>
+<figure><img src="images/mask_cam2.webp" alt="Shot 2 and mask" loading="lazy"><figcaption>Shot 2: slopes, trees, far mountains.</figcaption></figure>
+</div>
+<p>The painting was assisted: after each stroke the tool proposes an extension of the region, using a segmentation model for outlines and a classifier trained on the strokes already painted; every proposal is accepted or refused by hand. Titles and logos get their own class so they are ignored by everything downstream.</p>
+<p>These masks are used three ways: to restrict the depth fitting to castle pixels only (trees and boats would corrupt it), to give the terrain its shape, and to score the result. The sheet below shows masks (top rows) against the terrain rendered from the same cameras (bottom rows), with the agreement score for each camera.</p>
+<figure><img src="images/mask_vs_render.webp" alt="Painted masks above, rendered classes below, for several cameras" loading="lazy"><figcaption>Painted masks versus the rendered terrain, per camera. Agreement was around 82 to 90% at the last stage.</figcaption></figure>
+</section>
+
+<section id="castle">
+<h2><span>5</span>Modelling the castle</h2>
+<h3>Scene editor</h3>
+<p>The first model is a set of simple volumes (boxes, prisms, cones, cylinders, arched blocks) placed directly on the frames in a 3D editor. Vertices and edges can be dragged on the image; constraints keep the plan coherent (coplanar faces, symmetric points, aligned edges, same height, object standing on the ground). The scene has well over two thousand constraints, solved live, and the camera can be adjusted at the same time.</p>
+<figure><img src="images/tool_castle_editor.webp" alt="Scene editor with coloured volumes over a film frame" loading="lazy"><figcaption>The scene editor on shot 6: coloured volumes, named vertices and the constraint list on the right. The interface is in French.</figcaption></figure>
+<h3>Procedural zones</h3>
+<p>The volumes are then replaced, one zone at a time, by detailed procedural models. Each zone (north tower, village, east keep, central towers, central keep, cloister, great hall, gatehouse, astronomy courtyard, south side, flying lawn, paths...) is its own Python module that builds the geometry from a shared vocabulary: walls, windows, buttresses, cornices, battlements, dormers, pinnacles, roofs, repeated cleanly. The rules the zones follow, in order:</p>
+<ol>
+<li>The plan must make sense on its own: symmetry, shared axes, walls that meet. No pixel-fitting at the cost of coherence.</li>
+<li>Use the image and the depth difference to find what is missing, misplaced or wrongly proportioned.</li>
+<li>Go from simple shapes to rich ones, with regular details.</li>
+<li>Extend everything into the ground: walls go down below the terrain, nothing floats.</li>
+</ol>
+<p>A further rule: nothing is invented without a function. Doors that lead nowhere were replaced by niches or windows, and an invented turret was removed.</p>
+<figure><img src="images/cloister_before_after.webp" alt="Film frame, then model before and after refinement on the cloister" loading="lazy"><figcaption>The cloister, seen from shot 6. Left: film. Middle and right: the model before and after a pass of refinement.</figcaption></figure>
+</section>
+
+<section id="terrain">
+<h2><span>6</span>Terrain</h2>
+<p>The rock, the lake, the opposite shore and the forest were built the same way: from the masks and cameras, in successive stages. About twenty-six numbered stages were produced, each one compared with the film and kept or reverted. The images below show a few of them from the same overview camera.</p>
+<div class="grid">
+<figure><img src="images/terrain_s1.webp" alt="Terrain stage 1" loading="lazy"><figcaption>Early stage: castle volumes, lake, rough hills and tree blocks.</figcaption></figure>
+<figure><img src="images/terrain_s2.webp" alt="Terrain stage 3" loading="lazy"><figcaption>Forest placed from the masks; lake reshaped.</figcaption></figure>
+<figure><img src="images/terrain_s3.webp" alt="Terrain stage 12" loading="lazy"><figcaption>Stage 12: dark forest behind the castle, quidditch pitch, far shore.</figcaption></figure>
+<figure><img src="images/terrain_s4.webp" alt="Terrain stage 16" loading="lazy"><figcaption>Stage 16: lake redrawn so that it fits every camera.</figcaption></figure>
+<figure><img src="images/terrain_s5.webp" alt="Terrain stage 20" loading="lazy"><figcaption>Stage 20: ground lowered under courtyards and steps, softer mountains.</figcaption></figure>
+</div>
+<figure><img src="images/terrain_vs_film.webp" alt="Four film frames next to terrain renders" loading="lazy"><figcaption>Check at stage 20: film frame (left) and render of the terrain from the same camera (right), with a match score.</figcaption></figure>
+<p>Later work refined the pieces: roads were traced from the painted road class (and checked for dead ends), the rock was converted to faceted low-poly pieces with a calm, painted look, and trees were redrawn as simple faceted models (26 types) placed from the forest masks, with the dense dark forest kept at a distance.</p>
+<h3>Feedback loop</h3>
+<p>The viewer has a small feedback tool: one click saves a screenshot with the camera pose, the season and the time of day, and a freehand circle with a comment. Each report gets a number (R001, R002, ...) and a link that reopens the exact view. Reports were then worked through one by one.</p>
+<figure><img src="images/feedback_R003.webp" alt="Viewer screenshot with a red circle around a road with low walls" loading="lazy"><figcaption>Report R003: low walls along a road that stops short. The decision was to keep the walls and build a real road between them, continuing into the distance.</figcaption></figure>
+</section>
+
+<section id="viewer">
+<h2><span>7</span>The viewer</h2>
+<p>The model is shown in a three.js viewer. Style decision: a calm, painted look (soft shapes, sharp shadows, consistent colours) instead of photorealism, and no stand or tabletop: the landscape runs to the horizon. The viewer has five modes: guided tour, free view, owl fly, points of interest and promo scenes.</p>
+<figure><img src="images/viewer_summer_day.webp" alt="The castle in the viewer, summer day" loading="lazy"><figcaption>Free view, summer, day.</figcaption></figure>
+<h3>Seasons, light and weather</h3>
+<div class="grid">
+<figure><img src="images/viewer_autumn_dusk.webp" alt="Autumn dusk" loading="lazy"><figcaption>Autumn, dusk.</figcaption></figure>
+<figure><img src="images/viewer_autumn_night.webp" alt="Autumn night with lit windows" loading="lazy"><figcaption>Night: lit windows, lanterns, a dark landscape.</figcaption></figure>
+<figure><img src="images/viewer_winter_day.webp" alt="Winter day with snow" loading="lazy"><figcaption>Winter, with snow on roofs and trees.</figcaption></figure>
+<figure><img src="images/viewer_rain.webp" alt="Rain" loading="lazy"><figcaption>Rain.</figcaption></figure>
+<figure><img src="images/viewer_storm.webp" alt="Thunderstorm at dusk" loading="lazy"><figcaption>Thunderstorm at dusk.</figcaption></figure>
+<figure><img src="images/viewer_close_up.webp" alt="Close-up of the great hall" loading="lazy"><figcaption>Close view of the great hall.</figcaption></figure>
+</div>
+<p>Four moments (dawn, day, dusk, night), four seasons and a dozen weather settings combine freely. Ivy turns red in autumn and bare in winter, and the lake freezes.</p>
+<h3>Promo scenes and the Marauder's Map</h3>
+<p>The promo scenes menu flies the camera to each recovered viewpoint and can fade the film frame over the model with a slider, which is the quickest way to see how well the two agree. The Marauder's Map is a drawn plan of the grounds; clicking a label flies to that place.</p>
+<div class="grid">
+<figure><img src="images/viewer_promo_scenes.webp" alt="Promo scenes panel with thumbnails" loading="lazy"><figcaption>The promo scenes panel and the film-image slider.</figcaption></figure>
+<figure><img src="images/viewer_marauders_map.webp" alt="Marauder's Map overlay" loading="lazy"><figcaption>The Marauder's Map.</figcaption></figure>
+</div>
+<h3>Keeping it light</h3>
+<p>The page must open quickly on ordinary hardware. The castle exists at three quality levels (about 700k, 460k and 270k triangles for high, medium and low) with simplified windows and mouldings from a distance; the terrain and trees use flat-shaded facets and need no photo textures; textures are shared across zones. Cold start is about 2.6 seconds on the test machine, and quality adjusts automatically to the frame rate.</p>
+</section>
+
+<section id="extras">
+<h2><span>8</span>Quidditch pitch, flying lessons, hut</h2>
+<p>Three smaller scenes were added once the castle and terrain were stable.</p>
+<h3>Quidditch pitch</h3>
+<p>The stand and pitch were calibrated on a promotional spot for the sport, giving six more cameras (shots 30 to 35 in the viewer). The pitch is about 150 m long; the stand was measured from the spectators in the shot. Position, back radius and height come from the first shot; the entrance, stairs and the crowd are assumptions made so that one can walk in. The model is about 77,000 triangles plus 3,725 spectators, and an animated match loops for 2 min 24 s.</p>
+<div class="grid">
+<figure><img src="images/cmp_32.webp" alt="Quidditch spot frame and model" loading="lazy"><figcaption>Spot frame (top) and model (bottom).</figcaption></figure>
+<figure><img src="images/cmp_33.webp" alt="Quidditch spot frame and model, second view" loading="lazy"><figcaption>A second view of the pitch.</figcaption></figure>
+</div>
+<figure><img src="images/viewer_quidditch.webp" alt="Quidditch pitch in the viewer" loading="lazy"><figcaption>The pitch in the viewer.</figcaption></figure>
+<h3>Flying lessons and the hut</h3>
+<p>The flying lesson lawn is the garden of shot 5, whose camera was corrected after the terrain work. The hut sits in the forest and changes with the seasons.</p>
+<div class="grid">
+<figure><img src="images/viewer_flying_lessons.webp" alt="Flying lesson lawn" loading="lazy"><figcaption>Flying lesson lawn.</figcaption></figure>
+<figure><img src="images/viewer_hut_winter.webp" alt="Hut in winter" loading="lazy"><figcaption>The hut in winter, at dusk.</figcaption></figure>
+</div>
+</section>
+
+<section id="checks">
+<h2><span>9</span>The checking loop</h2>
+<p>Every change is checked against the film. For a given camera, a comparison script lays out four panels: the film frame, the model rendered from the same camera, the outlines of both, and a depth-difference map. Zoomed crops of 300 to 500 px show the details. Colour and brightness differences are checked on the same pairs, with night shots brightened first so the details can be read.</p>
+<figure><img src="images/cmp_3.webp" alt="Night silhouette: film and model" loading="lazy"><figcaption>Shot 3, silhouette at night: film (top) and model (bottom).</figcaption></figure>
+<div class="grid">
+<figure><img src="images/cmp_4.webp" alt="Flight shot and model" loading="lazy"><figcaption>Shot 4, the blurry flight shot.</figcaption></figure>
+<figure><img src="images/cmp_5.webp" alt="Lawn shot and model" loading="lazy"><figcaption>Shot 5, from the lawn.</figcaption></figure>
+<figure><img src="images/cmp_7.webp" alt="Snowy courtyard and model" loading="lazy"><figcaption>Shot 7, snowy courtyard.</figcaption></figure>
+<figure><img src="images/cmp_30.webp" alt="Quidditch spot frame and model" loading="lazy"><figcaption>Quidditch spot, first view.</figcaption></figure>
+</div>
+<p>Other checks are automatic: a ground check that looks for walls that do not reach the terrain or terrain that cuts through floors, an audit of roads, doors, walls and towers ranked by how visible they are, and a rebuild that must finish without errors before anything goes online. Every release keeps a backup and a one-line rollback.</p>
+</section>
+
+<section id="lessons">
+<h2><span>10</span>Lessons and limits</h2>
+<ul>
+<li>A coherent plan beats a pixel-perfect one. Matching one camera exactly usually breaks another.</li>
+<li>Monocular depth is excellent for finding errors and poor as a source of geometry. Parallax is the opposite and needs camera motion that clips often lack.</li>
+<li>Measure before correcting: reprojection error and depth difference showed which camera or point was wrong, and fixing causes worked better than adding patches.</li>
+<li>Keep every stage and be able to roll back. Terrain went through about twenty-six stages, and several were reverted.</li>
+<li>Simplify at the source (less detail, shared textures) rather than deleting triangles afterwards.</li>
+</ul>
+<h3>Limits</h3>
+<ul>
+<li>Only a few viewpoints exist. Sides never seen in the film (the back of buildings, interiors) are plausible, not documented.</li>
+<li>Cameras 1 and 4 remain approximate. A narrow tower visible in shot 1 could not be placed consistently with shot 5 and is not modelled.</li>
+<li>Some tree and road placement, and the lower sides of the rock, are still rough up close.</li>
+<li>Tuned for desktop browsers; phones are supported but lighter in effects.</li>
+</ul>
+</section>
+</main>
+<footer>
+<p class="credit" style="border:0">Film stills © HBO / Warner Bros., shown for reference in this non-commercial fan project. Fonts: Cinzel and Cardo, SIL Open Font License.</p>
+<div class="links"><a href="https://rdestenay.github.io/hogwarts-diorama/viewer/">Open the viewer</a><a href="https://github.com/rdestenay/hogwarts-diorama">Source repository</a></div>
+</footer>
+</body>
+</html>

@@ -63,8 +63,12 @@ function avance(dt) {
 function lache() { if (!traj) return; ctl.target.copy(traj.v); traj = null; ctl.enabled = true; impose(false); projette(); }          // visitor gesture during the flight: the view stays where it is
 function projette() {
   cam.aspect = L/Hh; if (aile?.actif) return cam.updateProjectionMatrix(); if (camF) { const k = CAMS[camF], s = Math.min(L/k.W, Hh/k.H), w = k.W*s, h = k.H*s; cam.fov = 2*Math.atan(Hh/s/(2*k.f))*180/Math.PI; for (const i of ['film', 'cadre']) Object.assign($(i).style, { left: (L-w)/2 + 'px', top: (Hh-h)/2 + 'px', width: w + 'px', height: h + 'px' }); } else cam.fov = fovL*(L/Hh < 1.2 ? 1.25 : 1);
+  const d = camF ? 0 : hautMobile(); if (d) cam.setViewOffset(L, Hh, 0, d, L, Hh); else cam.clearViewOffset();
   cam.updateProjectionMatrix();
 }
+/* phones: shift the orbit point up to the middle of the free area between the top of the screen and the top of the bottom UI */
+function hautMobile() { if (L > 760 || L/Hh > 1) return 0; let h = Hh; for (const i of ['modes', 'droite', 'pied']) { const e = $(i); if (!e) continue; const r = e.getBoundingClientRect(); if (r.height > 0) h = Math.min(h, r.top); } return Math.max(0, Math.round((Hh - h)/2)); }
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (innerWidth <= 760) try { projette(); } catch {} }); for (const i of ['modes', 'droite', 'pied']) if ($(i)) ro.observe($(i)); }
 function versFilm(c) { const k = CAMS[c]; if (!k || camF === c) return; const r = k.R.flat(), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(r[0], -r[3], -r[6], 0, r[1], -r[4], -r[7], 0, r[2], -r[5], -r[8], 0, 0, 0, 0, 1)), P = new THREE.Vector3(...k.C), d = new THREE.Vector3(0, 0, -1).applyQuaternion(q), s = Math.min(L/k.W, Hh/k.H);
   if (camF) libre(); if (k.ambiance) lumiereFilm(...k.ambiance); if (!envol(P, P.clone().addScaledVector(d, .3), () => vaFilm(c, false), { q, fov: 2*Math.atan(Hh/s/(2*k.f))*180/Math.PI })) vaFilm(c, false); }
 function vaFilm(c, amb = true) {

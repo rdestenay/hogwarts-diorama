@@ -1,0 +1,93 @@
+// Faceted "model" trees, same family as the castle rocks: large flat faces, sharp edges, one tint per face, readable silhouette.
+// No texture. Each factory returns a non-indexed BufferGeometry (per-face normals) with one color per vertex. Height 1.
+import * as THREE from 'three';
+let sd = 1; const al = () => (sd = sd*16807%2147483647)/2147483647, en = (a, b) => a+(b-a)*al(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+const col = h => new THREE.Color(h), mixc = (a, b, t) => a.clone().lerp(b, t);
+class Maille {
+  constructor() { this.p = []; this.c = []; this.t = []; this.mode = 2; this.ev = 0; this.ms = 0; this.tag = -1; }
+  tri(a, b, c, k, dedans) { const n = b.clone().sub(a).cross(c.clone().sub(a)); if (dedans && n.dot(a.clone().add(b).add(c).multiplyScalar(1/3).sub(dedans)) < 0) [b, c] = [c, b]; const nn = b.clone().sub(a).cross(c.clone().sub(a)).normalize(), ton = this.tag >= 0 ? [.68, .50, .47, .30][this.tag] : Math.min(.74, Math.max(.28, .45+.20*nn.y)); for (const q of [a, b, c]) { this.p.push(q.x, q.y, q.z); this.c.push(k.r, k.g, k.b); this.t.push(ton+en(-.035, .035), this.mode, this.ms, this.ev); } }
+  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('tag', new THREE.Float32BufferAttribute(this.t, 4)); g.computeVertexNormals(); return g; }
+}
+// tint per face: slight difference in lightness and tint
+const face = (k, a = .05) => { const h = {}; k.getHSL(h); return new THREE.Color().setHSL(h.h+en(-.012, .012), h.s, Math.min(.9, Math.max(.05, h.l*(1+en(-a, a))))); };
+// faceted tube (trunk, branch)
+function tube(M, a, b, r0, r1, c, n = 5) { const m0 = M.mode, t0 = M.tag; M.mode = 0; M.tag = -1; try { tube_(M, a, b, r0, r1, c, n); } finally { M.mode = m0; M.tag = t0; } }
+function tube_(M, a, b, r0, r1, c, n) { const d = b.clone().sub(a).normalize(), u = d.clone().cross(Math.abs(d.y) > .9 ? V(1, 0, 0) : V(0, 1, 0)).normalize(), w = d.clone().cross(u), m = a.clone().add(b).multiplyScalar(.5),
+    R = [a, b].map((p, j) => [...Array(n)].map((_, i) => { const t = i/n*6.283+.4, r = (j ? r1 : r0)*en(.9, 1.1); return p.clone().addScaledVector(u, Math.cos(t)*r).addScaledVector(w, Math.sin(t)*r); }));
+  for (let i = 0; i < n; i++) { const j = (i+1)%n, k = face(c, .06), ax = m.clone().add(R[0][i]).sub(a); M.tri(R[0][i], R[0][j], R[1][j], k, m); M.tri(R[0][i], R[1][j], R[1][i], k, m); } }
+// foliage mass: subdivided icosahedron, deformed vertices, flattened underneath; large faces
+function masse(M, c, rx, ry, rz, k, det = 1, irreg = .16) { const m0 = M.mode, s0 = M.ms; M.mode = 2; M.ms = en(-.3, .3); try { masse_(M, c, rx, ry, rz, k, det, irreg); } finally { M.mode = m0; M.ms = s0; } }
+function masse_(M, c, rx, ry, rz, k, det, irreg) { const g = new THREE.IcosahedronGeometry(1, det).toNonIndexed(), P = g.attributes.position, h = new Map(), S = [];
+  for (let i = 0; i < P.count; i++) { const v = V(P.getX(i), P.getY(i), P.getZ(i)), key = v.toArray().map(x => x.toFixed(3)).join(); if (!h.has(key)) h.set(key, v.clone().multiplyScalar(1+en(-irreg, irreg))); S.push(h.get(key)); }
+  const T = S.map(v => { const q = v.clone(); if (q.y < 0) q.y *= .72; return q.multiply(V(rx, ry, rz)).add(c); });
+  for (let i = 0; i < T.length; i += 3) M.tri(T[i], T[i+1], T[i+2], face(k, .07), c); }
+const VERT = ['#86a45f', '#7a9d5a', '#93ad66', '#6f9760', '#8aa862'], AUTO = ['#d9a043', '#cf8038', '#c4652f', '#dfb455', '#c98a3a'], BOIS = '#7a5e48', BOIS2 = '#9a8670', SAPIN = ['#5f8c6d', '#58846a', '#679575', '#538066'], NEIGE = '#eef2f8';
+// broadleaves: trunk, main branches, 4 to 6 masses. v: 0 broad oak, 1 ovoid, 2 birch. saison: 0 summer, 1 autumn, 2 winter
+// compositions of the original trees: [angle, distance to the axis, height, radius, flattening]
+const couronne = (n, d, y, r, a0 = 0, e = .9) => [...Array(n)].map((_, i) => [a0+i/n*6.283+en(-.22, .22), d*en(.88, 1.1), y+en(-.035, .035), r*en(.88, 1.1), e]);
+const FEUILLUS = [
+  () => ({ t: .22, m: [...couronne(5, .235, .42, .185), ...couronne(3, .12, .62, .215, .5), [0, .02, .78, .19, .9]], bois: BOIS }),          // spreading oak
+  () => ({ t: .15, m: [...couronne(3, .10, .30, .185), ...couronne(3, .11, .52, .205, 1), [2, .02, .76, .20, 1.15]], bois: BOIS }),          // ovoid beech
+  () => ({ t: .20, m: [[0, .05, .32, .135, 1.2], [2.6, .065, .47, .155, 1.2], [4.9, .06, .61, .15, 1.15], [1.3, .03, .76, .135, 1.2], [3, .01, .89, .09, 1.2]], bois: BOIS2, fin: 1 }) ];          // slender birch
+export function feuillu(v, saison, graine = 1) { sd = 11+v*37+graine*101; const { t, m: m0, bois, fin } = FEUILLUS[v](), m = m0.map(([a, d, y, r, e]) => [Math.cos(a)*d, y, Math.sin(a)*d, r*.98, r*.82*e, r*.98]), M = new Maille(), kb = col(bois), pal = saison === 1 ? AUTO : VERT, base = (en(0, 5)|0);
+  tube(M, V(0, -.04, 0), V(0, t, 0), fin ? .022 : .045, fin ? .016 : .030, kb, 5);
+  m.forEach(([x, y, z, rx, ry, rz]) => { const top = V(0, t, 0), c = V(x, y, z), d = c.clone().sub(top), mid = top.clone().addScaledVector(d, .55); tube(M, top, mid.clone().add(V(0, .02, 0)), fin ? .014 : .026, .014, kb, 4);
+    if (saison >= 2) { tube(M, mid, top.clone().addScaledVector(d, 1.0), .014, .006, kb, 4); const dir = d.clone().normalize(), L = rx*1.1; for (const s of [-1, 1]) { const q = mid.clone().addScaledVector(d, .25), e = q.clone().add(V(dir.z*s*.6+dir.x*.4, .5, -dir.x*s*.6+dir.z*.4).normalize().multiplyScalar(L)); tube(M, q, e, .009, .003, kb, 3); const q2 = q.clone().lerp(e, .55); tube(M, q2, q2.clone().add(V(dir.x*.5-s*dir.z*.3, .6, dir.z*.5+s*dir.x*.3).normalize().multiplyScalar(L*.55)), .005, .002, kb, 3); } } });
+  if (saison !== 2) m.forEach(([x, y, z, rx, ry, rz], i) => masse(M, V(x, y, z), rx, ry, rz, col(pal[(base+i)%pal.length]), i === m.length-1 ? 1 : 0)); return M.geo(); }
+// conifers: trunk and 5 to 7 offset faceted skirts, sharp tip. v: 0 slender fir, 1 spruce, 2 broad fir
+const SAP = [{ E: 6, y0: .13, R: .19, ht: .98, k: 7 }, { E: 7, y0: .10, R: .22, ht: 1, k: 8 }, { E: 5, y0: .12, R: .28, ht: .88, k: 7 }];
+export function conifere(v, saison, graine = 1) { sd = 5+v*53+graine*131; const { E, y0, R, ht, k } = SAP[v], M = Object.assign(new Maille(), { ev: 1 }), kb = col(BOIS), ang0 = en(0, 6.28);
+  tube(M, V(0, -.04, 0), V(0, y0+.12, 0), .028, .022, kb, 5);
+  for (let e = 0; e < E; e++) { const t = e/(E-1), yb = y0+(ht-y0-.16)*t*.94, yt = Math.min(ht, yb+(ht-y0)*(e === E-1 ? .30 : .27)*(1.12-.3*t)), r = (R*(1-t)**.85+.022)*en(.93, 1.07), a0 = ang0+e*.7, cx = en(-.008, .008), cz = en(-.008, .008), kt = mixc(col(SAPIN[e%SAPIN.length]), col('#6f9a7a'), t*.35), A = V(cx, yt, cz), c0 = V(cx*.3, (yb+yt)/2, cz*.3), B = [], Mi = [];
+    for (let i = 0; i < k; i++) { const a = a0+(i+en(-.18, .18))/k*6.283; B.push(V(Math.cos(a)*r*en(.84, 1.14), yb+en(-.012, .012), Math.sin(a)*r*en(.84, 1.14))); Mi.push(V(Math.cos(a+.2)*r*.68, yb+(yt-yb)*.34, Math.sin(a+.2)*r*.68)); }
+    const U = V(0, yb+(yt-yb)*.10, 0), cl = (a, b, c, h) => { const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize(), ctr = a.clone().add(b).add(c).multiplyScalar(1/3).sub(c0); if (n.dot(ctr) < 0) n.negate(); return (h === 0 || h === 1 && n.y > .8) && saison === 2 ? col(NEIGE) : n.y < -.2 ? mixc(kt, col('#2f4a3c'), .45) : kt; };
+    for (let i = 0; i < k; i++) { const j = (i+1)%k; M.ms = en(-.2, .2); [[A, Mi[i], Mi[j]], [Mi[i], B[i], B[j]], [Mi[i], B[j], Mi[j]], [B[i], U, B[j]]].forEach(([a, b, c], h) => { M.tag = h; M.tri(a, b, c, face(cl(a, b, c, h), .035), c0); }); M.tag = -1; } }
+  return M.geo(); }
+// Scots pine (forbidden forest): tall, slightly leaning trunk, 2 or 3 faceted masses at the top
+const PINS = [{ s: 1, m: [[0, .84, 0, .17, .10, .17], [.10, .74, -.05, .12, .08, .12], [-.09, .93, .04, .11, .075, .11], [.0, .68, .10, .10, .07, .10]] }, { s: -1, m: [[0, .80, 0, .19, .11, .19], [-.12, .90, .05, .12, .08, .12], [.13, .70, -.04, .11, .075, .11]] }, { s: 1, m: [[.02, .86, 0, .15, .10, .15], [-.1, .72, .06, .13, .085, .13], [.11, .78, -.07, .12, .08, .12], [.0, .95, -.03, .09, .065, .09]] }];
+export function pin(v, saison, graine = 1) { sd = 3+v*29+graine*71; const { s, m } = PINS[v], M = Object.assign(new Maille(), { ev: 1 }), kb = col('#8b5f43'), kh = col('#b4784a'), P = [V(0, -.04, 0), V(.02*s, .32, 0), V(-.01*s, .62, .01), V(0, .90, 0)];
+  tube(M, P[0], P[1], .030, .024, kb, 5); tube(M, P[1], P[2], .024, .018, mixc(kb, kh, .5), 5); tube(M, P[2], P[3], .018, .008, kh, 5);
+  m.forEach(([x, y, z, rx, ry, rz], i) => { tube(M, V(0, .64+.1*i, 0), V(x*.9, y-.03, z*.9), .010, .005, kh, 3); masse(M, V(x, y, z), rx, ry, rz, mixc(col(SAPIN[i%4]), col('#6a9a6e'), .3), i ? 0 : 1, .2); });
+  const g = M.geo(); if (saison === 2) { const N = g.attributes.normal, C = g.attributes.color, Q = g.attributes.position; for (let i = 0; i < N.count; i += 3) if (N.getY(i) > .4 && Q.getY(i) > .6) { const k = col(NEIGE); for (let j = 0; j < 3; j++) C.setXYZ(i+j, k.r, k.g, k.b); } } return g; }
+
+// ===================== second series: supplementary species for variety =====================
+const neigeDessus = (g, seuil = .5, yMin = -9) => { const N = g.attributes.normal, C = g.attributes.color, Q = g.attributes.position, k = col(NEIGE); for (let i = 0; i < N.count; i += 3) if (N.getY(i) > seuil && Q.getY(i) > yMin) for (let j = 0; j < 3; j++) C.setXYZ(i+j, k.r, k.g, k.b); return g; };
+export const OPT = { baies: true };
+const baie = (M, c, r = .02, k = '#c8352f') => OPT.baies && masse(M, c, r, r, r, col(k), 0, .1);
+// winding branch: series of segments whose direction drifts
+function sinue(M, a, dir, L, r0, r1, n, jit, c, nn = 5) { let p = a.clone(), d = dir.clone().normalize(); const P = [p.clone()]; for (let i = 0; i < n; i++) { d.add(V(en(-jit, jit), en(-jit*.5, jit*.7), en(-jit, jit))).normalize(); const q = p.clone().addScaledVector(d, L/n); tube(M, p, q, r0+(r1-r0)*i/n, r0+(r1-r0)*(i+1)/n, c, nn); p = q; P.push(p.clone()); } return P; }
+// if: dark, dense, short reddish trunk; stacked masses, very little seasonal variation
+export function ifs(v, saison, graine = 1) { sd = 23+v*43+graine*89; const M = Object.assign(new Maille(), { ev: 1 }), kb = col('#8a5a44'), K = ['#3f6a52', '#38604b', '#47745a'], m = v ? [[0, .22, 0, .30, .17, .30], [.02, .42, .01, .27, .17, .27], [-.02, .60, 0, .21, .15, .21], [0, .78, .01, .14, .14, .14]] : [[0, .25, 0, .36, .22, .36], [.12, .50, .05, .27, .17, .27], [-.14, .54, -.05, .26, .17, .26], [0, .72, 0, .18, .12, .18]];
+  tube(M, V(0, -.04, 0), V(0, .24, 0), .06, .045, kb, 6); m.forEach(([x, y, z, rx, ry, rz], i) => masse(M, V(x, y, z), rx, ry, rz, col(K[i%3]), i < 2 ? 1 : 0, .13));
+  if (saison === 1) for (const [x, y, z] of [[.24, .30, .1], [-.2, .50, .15], [.05, .62, -.2]]) baie(M, V(x, y, z), .016, '#c04a3a'); const g = M.geo(); return saison === 2 ? neigeDessus(g, .62) : g; }
+// holly: bush-tree with bright green leaves and red berries (autumn, winter)
+export function houx(v, saison, graine = 1) { sd = 31+v*47+graine*83; const M = Object.assign(new Maille(), { ev: 1 }), kb = col('#7c6552'), K = ['#4f8a58', '#468151', '#58946a'], m = v ? [[0, .34, 0, .30, .22, .30], [.14, .55, .04, .21, .17, .21], [-.15, .56, -.05, .19, .16, .19], [0, .75, 0, .13, .12, .13]] : [[0, .30, 0, .26, .24, .26], [.04, .56, 0, .20, .22, .20], [-.02, .78, .02, .13, .13, .13]];
+  tube(M, V(0, -.04, 0), V(0, .22, 0), .04, .03, kb, 5); m.forEach(([x, y, z, rx, ry, rz], i) => masse(M, V(x, y, z), rx, ry, rz, col(K[i%3]), i === 0 ? 1 : 0, .13));
+  if (saison > 0) for (let i = 0; i < 9; i++) { const a = i*2.4, y = .3+(i%4)*.14, r = (v ? .3 : .24)*(1-(y-.3)*.7); baie(M, V(Math.cos(a)*r, y, Math.sin(a)*r), .017, '#c5302a'); } const g = M.geo(); return saison === 2 ? neigeDessus(g, .6) : g; }
+// rowan: small pale crown; clusters of red berries, which stay through winter
+export function sorbier(v, saison, graine = 1) { sd = 37+v*59+graine*79; const M = new Maille(), kb = col('#8d7a68'), t = v ? .26 : .22, f = saison === 1 ? ['#d8602f', '#e08a3a', '#c9472e'] : ['#7fa65e', '#8db064', '#74a05c'], m = v ? [[0, .56, 0, .19, .15, .19], [.12, .40, .05, .13, .11, .13], [-.12, .43, -.04, .13, .11, .13], [.02, .72, .01, .13, .10, .13]] : [[0, .52, 0, .22, .17, .22], [-.10, .70, .03, .14, .11, .14], [.14, .42, -.04, .13, .11, .13]];
+  tube(M, V(0, -.04, 0), V(0, t, 0), .03, .022, kb, 5); m.forEach(([x, y, z, rx, ry, rz], i) => { const top = V(0, t, 0), c = V(x, y, z); tube(M, top, c.clone().lerp(top, .25), .016, .008, kb, 4); if (saison !== 2) masse(M, c, rx, ry, rz, col(f[i%3]), i === 0 ? 1 : 0, .15); if (saison > 0) { const k = saison === 1 ? 5 : 3; for (let j = 0; j < k; j++) { const a = j/k*6.283+i, q = saison === 2 ? c.clone().add(V(Math.cos(a)*rx*.8, ry*.2, Math.sin(a)*rz*.8)) : c.clone().add(V(Math.cos(a)*rx*.95, ry*(.2+.3*(j%2)), Math.sin(a)*rz*.95)); baie(M, q, .026, '#cf3a2a'); } } if (saison === 2) { const e = c.clone().add(V(rx*.5, ry*.8, 0)); tube(M, c.clone().lerp(top, .25), e, .008, .003, kb, 3); } }); return M.geo(); }
+// birch (v0) or alder (v1) coppice: several trunks growing from the same base
+export function cepee(v, saison, graine = 1) { sd = 41+v*61+graine*73; const M = new Maille(), kb = col(v ? '#6d5a4a' : '#d6d0c2'), f = saison === 1 ? (v ? ['#c98a3a', '#b4753a', '#d6a047'] : ['#e5c24e', '#dcae3e', '#ecd067']) : (v ? ['#5f8c55', '#6a9a5c', '#557f4f'] : ['#8fb263', '#9cbb6c', '#84aa5c']), N = v ? 4 : 3;
+  for (let i = 0; i < N; i++) { const a = i/N*6.283+.5, lean = .12+.07*(i%2), H = (v ? .70 : .78)+en(-.06, .08), top = V(Math.cos(a)*lean*1.6, H, Math.sin(a)*lean*1.6), base = V(Math.cos(a)*.03, -.04, Math.sin(a)*.03), mid = base.clone().lerp(top, .5).add(V(Math.cos(a)*.03, 0, Math.sin(a)*.03)); tube(M, base, mid, .028, .022, kb, 5); tube(M, mid, top, .022, .01, kb, 5);
+    if (saison !== 2) { masse(M, top.clone().add(V(0, -.06, 0)), .15, .13, .15, col(f[i%3]), 1, .15); masse(M, top.clone().add(V(Math.cos(a)*.08, -.22, Math.sin(a)*.08)), .12, .1, .12, col(f[(i+1)%3]), 0); } if (saison >= 2) { for (const s of [-1, 1]) { const q = mid.clone().lerp(top, .5), e = q.clone().add(V(Math.cos(a+s*.9)*.14, .2, Math.sin(a+s*.9)*.14)); tube(M, q, e, .01, .003, kb, 3); } } } return M.geo(); }
+// old gnarled, twisted oak (Forbidden Forest): thick trunk that drifts, big sinuous limbs, a few sparse light masses
+export function chenetorse(v, saison, graine = 1) { sd = 47+v*67+graine*61; const M = new Maille(), kb = col('#6a5646'), s = v ? -1 : 1, f = saison === 1 ? ['#b8803a', '#a9692f', '#c79546', '#9c5a2c'] : ['#6f8f55', '#7a9a5a', '#648a50', '#83a05f'];
+  const T = sinue(M, V(0, -.06, 0), V(.22*s, 1, 0), .36, .12, .075, 4, .5, kb, 7), F = T[T.length-1], ends = [];
+  [[.8*s, .7, .15], [-.65*s, .9, -.25], [.15*s, 1.3, .4], [-.2*s, .8, .7], [.5*s, 1, -.7]].forEach((d, i) => { const P = sinue(M, F, V(...d), .48-.04*i, .06-.005*i, .014, 4, .6, kb, 6); ends.push(P[P.length-1]); const q = P[2]; sinue(M, q, V(d[0]*-.6+en(-.5, .5), .8, d[2]+en(-.5, .5)), .26, .02, .005, 2, .5, kb, 4); ends.push(q.clone().add(V(en(-.1, .1), .22, en(-.1, .1)))); });
+  if (saison !== 2) ends.forEach((e, i) => masse(M, e.clone().add(V(0, .07, 0)), .17+.04*(i%3), .11, .17+.04*(i%3), col(f[i%4]), i%2 ? 0 : 1, .2)); return M.geo(); }
+// larch: light, supple conifer; in autumn it turns golden, in winter it is bare
+export function meleze(v, saison, graine = 1) { sd = 53+v*71+graine*59; const M = new Maille(), kb = col('#8a6a52'), E = v ? 8 : 7, R = v ? .20 : .17, ht = v ? .96 : 1, y0 = .14, k = 7, pal = saison === 1 ? ['#e0b23c', '#d99a2e', '#e8c14e'] : ['#a2c070', '#94b665', '#addb7e'.slice(0, 7)];
+  tube(M, V(0, -.04, 0), V(0, ht-.06, 0), .026, .008, kb, 5);
+  for (let e = 0; e < E; e++) { const t = e/(E-1), yb = y0+(ht-y0-.14)*t*.95, yt = yb+(ht-y0)*.2, r = (R*(1-t)**.8+.02)*en(.9, 1.1), a0 = e*.9; if (saison >= 2) for (let i = 0; i < 3; i++) { const a = a0+i*2.1; tube(M, V(0, yb+.04, 0), V(Math.cos(a)*r*.9, yb-.02, Math.sin(a)*r*.9), .008, .003, kb, 3); } if (saison === 2) continue;
+    const kt = col(pal[e%3]), A = V(0, yt, 0), c0 = V(0, (yb+yt)/2, 0), B = [], Mi = []; for (let i = 0; i < k; i++) { const a = a0+(i+en(-.2, .2))/k*6.283; B.push(V(Math.cos(a)*r*en(.85, 1.12), yb+en(-.015, .015), Math.sin(a)*r*en(.85, 1.12))); Mi.push(V(Math.cos(a+.2)*r*.4, yb+(yt-yb)*.4, Math.sin(a+.2)*r*.4)); } const U = V(0, yb+(yt-yb)*.15, 0);
+    for (let i = 0; i < k; i++) { const j = (i+1)%k; for (const [a, b, c] of [[A, Mi[i], Mi[j]], [Mi[i], B[i], B[j]], [Mi[i], B[j], Mi[j]], [B[i], U, B[j]]]) M.tri(a, b, c, face(kt, .06), c0); } } return M.geo(); }
+// juniper / low bush: broad, low masses, gray-green; snow settles on them
+export function genevrier(v, saison, graine = 1) { sd = 59+v*73+graine*53; const M = Object.assign(new Maille(), { ev: 1 }), K = ['#6f9482', '#648a78', '#7aa08c'], m = v ? [[0, .13, 0, .36, .13, .36], [.28, .10, .1, .20, .09, .20], [-.26, .10, -.08, .21, .09, .21], [.02, .24, -.1, .16, .09, .16]] : [[0, .20, 0, .22, .20, .22], [.04, .42, 0, .15, .18, .15], [-.1, .1, .1, .16, .08, .16]]; m.forEach(([x, y, z, rx, ry, rz], i) => masse(M, V(x, y, z), rx, ry, rz, col(K[i%3]), i === 0 ? 1 : 0, .15)); if (saison === 1 && v) baie(M, V(.1, .27, .1), .018, '#4a5a8a'); const g = M.geo(); return saison === 2 ? neigeDessus(g, .5) : g; }
+// broken stump (v0) and dead tree (v1): gray wood, snow-covered top in winter
+export function mort(v, saison, graine = 1) { sd = 61+v*79+graine*47; const M = Object.assign(new Maille(), { mode: 0 }), kb = col(v ? '#8a8378' : '#7d6a58'), kc = col(v ? '#a79f90' : '#a8906f');
+  if (!v) { const k = 7, a = V(0, -.04, 0), H = [.36, .30, .42, .26, .34, .22, .38]; const R = [...Array(k)].map((_, i) => { const t = i/k*6.283; return V(Math.cos(t)*.10, H[i], Math.sin(t)*.10); }), B = [...Array(k)].map((_, i) => { const t = i/k*6.283; return V(Math.cos(t)*.14, -.04, Math.sin(t)*.14); }), c = V(0, .15, 0);
+    for (let i = 0; i < k; i++) { const j = (i+1)%k; M.tri(B[i], B[j], R[j], face(kb, .06), c); M.tri(B[i], R[j], R[i], face(kb, .06), c); M.tri(R[i], R[j], V(0, .28, 0), face(kc, .05), V(0, 0, 0)); }
+    tube(M, V(.2, .03, .12), V(.62, .05, .30), .055, .045, kb, 5); tube(M, V(.52, .05, .26), V(.66, .17, .24), .018, .006, kb, 3); }
+  else { tube(M, V(0, -.04, 0), V(.02, .55, 0), .05, .025, kb, 5); sinue(M, V(.02, .5, 0), V(.8, 1, .2), .3, .018, .004, 2, .3, kb, 3); sinue(M, V(.02, .4, 0), V(-.9, .9, -.1), .26, .015, .004, 2, .3, kb, 3); tube(M, V(.02, .55, 0), V(.0, .78, .02), .025, .006, kb, 4); sinue(M, V(.01, .62, 0), V(.2, 1, -.7), .2, .01, .003, 2, .3, kb, 3); }
+  const g = M.geo(); return saison === 2 ? neigeDessus(g, .5, .02) : g; }

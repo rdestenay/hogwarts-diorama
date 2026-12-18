@@ -1,0 +1,2 @@
+/* statique.css: public version. The status panel (versions, triangles, measurements) is a dev tool. */
+#etat, #coupe { display: none !important; }

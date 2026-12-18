@@ -17,7 +17,7 @@ function matiere(cle) {
     couleur: `vec3 q=pM*293.;vec3 nF=normalize(cross(dFdx(pM),dFdy(pM)));if(dot(nF,relM)>0.)nF=-nF;float r=vT.y;
  vec3 ro=${ROCFAC}*(.88+.24*r)*mix(vec3(.92,.95,1.0),vec3(1.03,1.03,1.03),smoothstep(-.1,.9,nF.y));
  vec3 c=ro;float ru=1.;c=neigeS(c,q,nF,1.,.62,9.,ru);rugosite=ru;diffuseColor.rgb=c;`,
-    sortie: `vec2 ul=(pM.xz-uLumCadre.xy)/uLumCadre.zw;vec3 lS=texture2D(uLumSol,ul).rgb;float mL=max(lS.r,lS.g);lS*=mix(1.,mL*mL/(mL*mL+.5),uNeige);outgoingLight+=diffuseColor.rgb*lS/(1.+mL*(.5+2.2*uNeige))*mix(1.9,1.15,uNeige)*uNuit*(1.-.35*uProf);` });
+    sortie: `vec2 ul=(pM.xz-uLumCadre.xy)/uLumCadre.zw;vec3 lS=texture2D(uLumSol,ul).rgb;float mL=max(lS.r,lS.g);lS*=mix(1.,mL*mL/(mL*mL+.5),uNeige);outgoingLight+=diffuseColor.rgb*lS/(1.+mL*(.5+2.2*uNeige))*mix(1.9,1.15,uNeige)*uNuit;` });
 }
 let EMP = null;          // distance to buildings (m), 1.17 m grid (emprise_roc.py)
 const dist = (x, z) => { if (!EMP) return 99; const j = Math.floor((x-EMP.X0)/EMP.PAS), i = Math.floor((z-EMP.Z0)/EMP.PAS); return i < 0 || j < 0 || i >= EMP.n[0] || j >= EMP.n[1] ? 99 : EMP.d[i*EMP.n[1]+j]/10; };
@@ -154,6 +154,19 @@ function boise(t) {
     const k = R(), sorte = vn(px, pz, 90) > .45 ? (k < .85 ? 0 : 1) : (k < .25 ? 0 : 1), H = sorte === 0 ? .030+.018*R() : .026+.016*R(); L.push(px, pz, y, H, H*(sorte === 1 ? .33 : .21), sorte, -2); }
   return Float32Array.from(L);
 }
+// bare stretches north of the castle (outside the circle of added groves, no tree within 14 m): same reforestation in patches
+function boiseNord(t) {
+  const m = t.meta, R = alea(47), pas = 5.5/M, L = [], B = new Map(), kc = (x, z) => Math.floor(x*M/14)+','+Math.floor(z*M/14), X1 = m.X0+m.n[1]*m.PAS-.03;
+  for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) { const c = kc(a[o], a[o+1]); (B.get(c) ?? B.set(c, []).get(c)).push(a[o], a[o+1]); } }
+  const vide = (x, z) => { const a = Math.floor(x*M/14), b = Math.floor(z*M/14); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const l = B.get((a+u)+','+(b+v)); if (l) for (let i = 0; i < l.length; i += 2) if (Math.hypot(l[i]-x, l[i+1]-z)*M < 14) return false; } return true; };
+  for (const [xa, xb, za, zb] of [[-.15, 1.05, -1.45, -.15], [-.6, 1.5, .95, 2.1]]) for (let x = xa; x < xb; x += pas) for (let z = za; z < zb; z += pas) {          // north (near map) and south (far relief, outside the near map: no real trees)
+    const px = x+(R()-.5)*pas*.8, pz = z+(R()-.5)*pas*.8; if (dist(px, pz) < 24.9 || !vide(px, pz)) continue;
+    const y = t.hauteur(px, pz), e = 1.5/M, g = Math.atan(Math.hypot((t.hauteur(px+e, pz)-t.hauteur(px-e, pz))/(2*e), (t.hauteur(px, pz+e)-t.hauteur(px, pz-e))/(2*e)))*57.3;
+    if (!(y > Y_LAC+.002) || g > 36 || dist(px, pz) < 6) continue;
+    const f = vn(px, pz, 120), lis = vn(px+5, pz-9, 45), p = liss(.15, .40, f)*(.6+.4*lis)*(1-.4*g/36); if (R() > p) continue;
+    const k = R(), sorte = vn(px, pz, 90) > .45 ? (k < .85 ? 0 : 1) : (k < .25 ? 0 : 1), H = sorte === 0 ? .030+.018*R() : .026+.016*R(); L.push(px, pz, y, H, H*(sorte === 1 ? .33 : .21), sorte, -2); }
+  return Float32Array.from(L);
+}
 export function prepareFacette(t) {
   const lac = t.meta.lac, aLac = new Map(); let lacN = 0;
   const filtre = (k, test) => { const a = t[k]; if (!a || !a.length) return 0; const keep = new Float32Array(a.length); let n = 0, ret = 0; for (let o = 0; o+6 < a.length; o += 7) { if (test(a[o], a[o+1], a[o+4])) { ret++; continue; } keep.set(a.subarray(o, o+7), n); n += 7; } t[k] = keep.slice(0, n); return ret; };
@@ -161,9 +174,9 @@ export function prepareFacette(t) {
   const lacFin = (x, z) => t.hauteurFine(x, z) < Y_LAC+3/M && enLac(lac, x, z, 2);
   let n0 = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (lacFin(a[o], a[o+1])) n0++; }
   journal(`arbres dans le lac ou à moins de 2 m de la rive, relief d'origine (page sans facettes) : ${n0}`);
-  const ajout = FAC ? boise(t) : null; if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
+  const ajout = FAC ? (() => { const a = boise(t), b = boiseNord(t), c = new Float32Array(a.length+b.length); c.set(a); c.set(b, a.length); return c; })() : null; if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
   for (const k of ['arbres', 'foret']) { const r = filtre(k, (x, z, rr) => { tot++; if (surLac(x, z)) { lacN++; return true; } if (x*M > 15 && x*M < 40.5 && z*M > -116 && z*M < -34) { bandeN++; return true; } if (pl.bande(x, z)) { bandeN++; return true; } { const q = pl.poses.find(p => dansBloc(p, x, z, 2.5/M+rr)); if (q) { if (blocN < 2) journal(`debug arbre ${x.toFixed(4)},${z.toFixed(4)} r=${rr} dans bloc sz=${q.sz} gros=${q.gros} dalle=${q.dalle} c=${q.c.x.toFixed(4)},${q.c.z.toFixed(4)} X=${q.X.x.toFixed(2)},${q.X.z.toFixed(2)} Z=${q.Z.x.toFixed(2)},${q.Z.z.toFixed(2)}`); blocN++; return true; } } return false; }); }
-  if (ajout) { const keep = []; for (let o = 0; o < ajout.length; o += 7) if (!pl.poses.some(p => dansBloc(p, ajout[o], ajout[o+1], 2.5/M)) && !surLac(ajout[o], ajout[o+1])) keep.push(...ajout.slice(o, o+7)); const f = t.foret, n = new Float32Array(f.length+keep.length); n.set(f); n.set(keep, f.length); t.foret = n; journal(`reboisement des pentes autour du cours de vol : ${keep.length/7} arbres ajoutés`); }
+  if (ajout) { const keep = []; for (let o = 0; o < ajout.length; o += 7) if (!pl.poses.some(p => dansBloc(p, ajout[o], ajout[o+1], 2.5/M)) && !surLac(ajout[o], ajout[o+1])) keep.push(...ajout.slice(o, o+7)); const f = t.foret, n = new Float32Array(f.length+keep.length); n.set(f); n.set(keep, f.length); t.foret = n; journal(`reboisement des pentes autour du cours de vol : ${keep.length/7} arbres ajoutés (cours de vol et nappes nues du nord)`); }
   let reste = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (pl.poses.some(p => dansBloc(p, a[o], a[o+1], 0)) || surLac(a[o], a[o+1])) reste++; }
   journal(`facettes : ${pl.poses.length} blocs (${pl.ng} gros), arbres retirés : ${blocN} sous les blocs, ${bandeN} dans la bande au pied des murs, ${lacN} dans le lac ou sur la rive (sur ${tot}) ; arbres restant dans un bloc ou dans le lac : ${reste}`);
   // ground drawn above a castle floor: cells of 1.17 m, target 0

@@ -31,7 +31,7 @@ const matiere = (loin, uc) => equipe(new THREE.MeshStandardMaterial({ roughness:
   fPars: COUL + (loin ? 'uniform vec4 uTrou,uNlC;uniform sampler2D uNl;' : 'uniform sampler2D uNor,uMas,uBois,uFeu;uniform vec4 uCadre;'),
   couleur: (loin ? 'if(pM.x>uTrou.x&&pM.x<uTrou.y&&pM.z>uTrou.z&&pM.z<uTrou.w)discard;' : '') + `vec3 q=pM*293.;float di=length(relM),px=max(length(dFdx(q)),length(dFdy(q)));fpI=max(di*293.*length(dFdx(normalize(relM))),1e-4);pxG=px;` + (loin ? LOIN : PROCHE) + `
  vec3 nFc=normalize(cross(dFdx(pM),dFdy(pM)));nFc=nFc.y<0.?-nFc:nFc;float hF=h33(floor(nFc*6.+.5)+3.).x;
- if(uFacet>.5){nS=nFc;nB=nFc;pr=0.;oc=1.;if(pM.y>texture2D(uPl,(pM.xz-uPlC.xy)/uPlC.zw).r+.0001)discard;}
+ if(uFacet>.5){nS=nFc;nB=nFc;pr=0.;oc=1.;if(pM.y>texture2D(uPl,(pM.xz-uPlC.xy)/uPlC.zw).r+.00132)discard;}
 `+`
  float g1=bt(q*.035,.035)-.5,g2=bt(q*.12+3.,.12)-.5,G=bt(q*.02+3.,.02);float g=g1*.7+g2*.3;
 ${loin ? ' vec3 B=vec3(.5),nT=nB;' : ` vec3 tb=vec3(17.,27.,17.),o1,o2;vec2 pl=plans((q+vec3(0.,q.x*.16-q.z*.1,0.)+g1*4.)/tb,17.,px,o1,o2);vec3 b1=h33(floor(o1)+7.),b2=h33(floor(o2)+7.),B=mix(b2,b1,pl.x);

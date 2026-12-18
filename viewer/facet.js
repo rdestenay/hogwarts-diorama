@@ -3,6 +3,8 @@
 import { THREE, equipe, U, Y_LAC } from './common.js';
 import { PATTE } from './art_style.js';
 const Q = new URLSearchParams(location.search), M = 293, journal = t => fetch('/api/journal', { method: 'POST', body: String(t) }).catch(() => {});
+// Outline of the dense forest (terrain_3d foret_interdite.json), shared with terrain.js
+export const FORET_POLY = [[.46, -.82], [.56, -.735], [.66, -.7], [.8, -.76], [.95, -.74], [1.12, -.64], [1.32, -.6], [1.5, -.5], [2.2, -.5], [2.9, -.9], [3.2, -1.7], [3, -3.1], [2, -3.8], [1.1, -3.3], [.6, -2.4], [.42, -1.5]];
 export const FAC = Q.get('facette') !== '0';
 const QUALITE = Q.get('facette') === 'bas' || (Q.get('qualite') ?? (() => { try { return localStorage.getItem('qualite'); } catch { return null; } })()) === 'basse';
 const hash = (a, b = 0, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -30,6 +32,16 @@ export async function chargeEmprise() {
   const t = new THREE.DataTexture(PL.d, PL.n[1], PL.n[0], THREE.RedFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; U.uPl.value = t; U.uPlC.value.set(PL.X0, PL.Z0, PL.n[1]*PL.PAS, PL.n[0]*PL.PAS);
 }
 
+// R001/R020: ground cells inside the built footprint (no floor ceiling there) are lowered to the lowest ground just outside, so no terrain spike or sheet rises into or through a wall
+export function rabatEmprise(A, m) {
+  if (!FAC || !EMP) return; const [nz, nx] = m.n, dedans = new Uint8Array(nz*nx); let n = 0;
+  for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const x = m.X0+(j+.5)*m.PAS, z = m.Z0+(i+.5)*m.PAS; if (dist(x, z) < .8 && plAt(x, z) > 90) { dedans[i*nx+j] = 1; n++; } }
+  const B = A.slice(), r = 3; let bas = 0;
+  for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { if (!dedans[i*nx+j]) continue; let lo = 1e9;
+    for (let a = Math.max(0, i-r); a <= Math.min(nz-1, i+r); a++) for (let b = Math.max(0, j-r); b <= Math.min(nx-1, j+r); b++) if (!dedans[a*nx+b] && A[a*nx+b] < lo) lo = A[a*nx+b];
+    if (lo < A[i*nx+j]) { B[i*nx+j] = lo; bas++; } }
+  A.set(B); journal(`emprise du bâti : ${n} mailles de sol dedans, ${bas} abaissées au sol le plus bas alentour`);
+}
 // ---------- tile levels: flat -> 16 cells (9 m), slopes -> 8 (4.7 m), surroundings of buildings, paths, stadium, shore -> 4 (2.3 m) ----------
 const T = 64;
 export function niveauxTuiles(m, A) {
@@ -92,7 +104,10 @@ function gros(graine) {
 
 // ---------- block plan, on the fine terrain, before planting ----------
 let POSES = null, ZN = null;
-function planBlocs(brut, m) {
+const ROC_REPLATS = [[.24725, -.04137, 42], [.17915, -.0772, 30], [.14682, -.39931, 24], [.13764, -.31115, 24], [.49721, -.00357, 28], [.50875, .02106, 28]];
+function planBlocs(brut0, m) {
+  // R001/R010/R020: slopes are read on the surface actually drawn (terrain clamped under the wall-foot ceiling), so the sheer faces under the walls get blocks too
+  const brut = (x, z) => Math.min(brut0(x, z), plAt(x, z));
   const [x0, z0, x1, z1] = ZN = [m.X0+.03, m.Z0+.03, m.X0+m.n[1]*m.PAS-.03, m.Z0+m.n[0]*m.PAS-.03], e = 1.5/M, pas = 3/M, nx = Math.floor((x1-x0)/pas), nz = Math.floor((z1-z0)/pas), R = alea(5), d6 = 6/M, seuil = +(Q.get('sb') ?? 40);
   const G = new Array(nx*nz); for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const x = x0+(j+.5)*pas, z = z0+(i+.5)*pas, gx = (brut(x+e, z)-brut(x-e, z))/(2*e), gz = (brut(x, z+e)-brut(x, z-e))/(2*e), a = Math.atan(Math.hypot(gx, gz))*180/Math.PI;
     G[i*nx+j] = { x, z, y: brut(x, z), gx, gz, a, lap: a > seuil-6 ? Math.abs(brut(x+d6, z)+brut(x-d6, z)+brut(x, z+d6)+brut(x, z-d6)-4*brut(x, z))*M/6 : 0, steep: a > seuil && brut(x, z) > Y_LAC+.0004 }; }
@@ -109,10 +124,16 @@ function planBlocs(brut, m) {
     if (R() > w) { if (c.a < 50 && nv > .28 && nv < .45 && R() < .05) { const sz = 16+R()*5; if (libre(c, sz, .35)) ajoute(c, sz, true); } continue; }          // a few large isolated boulders at the forest edge
     const tl = c.lap > LAPG ? taille[0] : taille[1], ordre = R() < .45 ? tl.slice().sort(() => R()-.5) : tl;          // mixed sizes: the order of attempts varies
     for (const sz of ordre) { if (fr(c, sz/2) >= .42 && libre(c, sz, .27)) { ajoute(c, sz, true); break; } } }
+  // R034: rock-coloured slopes just under the wall threshold (33 to 40 degrees) stay bare: add blocks there, by patches, so cliffs read as a mix of rocks and trees
+  { const lisse = G.filter(c => !c.steep && c.a > +(Q.get('sf') ?? 29) && c.y > Y_LAC+.0004).sort(() => R()-.5);
+    for (const c of lisse) { if (poses.length >= (QUALITE ? 1700 : 5200)) break; if (liss(.30, .44, vn(c.x+11, c.z-5, 45)) < R()) continue; for (const sz of (QUALITE ? [12, 9] : [11, 8.5, 6.5])) if (libre(c, sz, .3)) { ajoute(c, sz, true); break; } } }
   const ng = poses.length; if (!QUALITE) { const pied = G.filter(c => c.a > 26 && c.a < seuil+4 && !c.steep && c.lap >= 0 && brut(c.x, c.z) > Y_LAC+.0004 && fr(c, 14) > .25).sort(() => R()-.5); for (const c of pied) { if (poses.length >= ng+ng*.35) break; const sz = 2+R()*3; if (libre(c, sz, .45)) ajoute(c, sz, false); } }
   // wall-foot slabs: the rock comes right up to the wall, its top 15 cm above the ground; 1 m margin for doors, stairs and paths
-  const bandeOK = c => c.a < 30 && dist(c.x, c.z) < 14 && dist(c.x, c.z) >= 1 && fr(c, 12) > .12 && c.y > Y_LAC+.0004;
-  if (!QUALITE) { const bd = G.filter(bandeOK).sort(() => R()-.5); for (const c of bd) { const sz = 7+R()*2; if (libre(c, sz, .42, MARGE)) { ajoute(c, sz, true); poses[poses.length-1].dalle = true; } } }
+  // R010: also cells where the drawn ground is clamped under the terrain by the wall-foot ceiling (the flat grass ledge between wall and cliff)
+  const bandeOK = c => c.y > Y_LAC+.0004 && dist(c.x, c.z) >= 1 && ((c.a < 30 && dist(c.x, c.z) < 14 && fr(c, 12) > .12) || (dist(c.x, c.z) < 16 && c.y > plAt(c.x, c.z)+.0004));
+  if (!QUALITE) { const bd = G.filter(bandeOK).sort(() => R()-.5); for (const c of bd) { for (const sz of [7+R()*2, 5.5]) if (libre(c, sz, .42, MARGE)) { ajoute(c, sz, true); poses[poses.length-1].dalle = true; break; } } }
+  // R010: targeted blocks around the grass ledges between wall foot and cliff, at the world points the user circled (ticket raycast); blocks stay 1 m clear of the built volume
+  for (const [px, pz, rm] of ROC_REPLATS) for (const c of G.filter(q => Math.hypot(q.x-px, q.z-pz)*M < rm && q.y > Y_LAC+.0004 && dist(q.x, q.z) >= 1.2 && dist(q.x, q.z) < 40).sort(() => R()-.5)) for (const sz of [8, 6, 4.5, 3.5, 2.6]) if (libre(c, sz, .22, sz < 3 ? .6 : 1.0)) { ajoute(c, sz, true); break; }
   const up = new THREE.Vector3(0, 1, 0);
   for (const p of poses) { const c = p.c, Z = new THREE.Vector3(-(Math.abs(c.gx)+Math.abs(c.gz) < 1e-6 ? 1e-3 : c.gx), 0, -c.gz).normalize(), Y = up.clone().addScaledVector(Z, -.18).normalize(), X = new THREE.Vector3().crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y).normalize(); p.X = X; p.Y = Y; p.Z = Z; }
   POSES = { poses, ng, bande: (x, z) => { const i = Math.floor((z-z0)/pas), j = Math.floor((x-x0)/pas); return i >= 0 && j >= 0 && i < nz && j < nx && bandeOK(G[i*nx+j]); } }; return POSES;
@@ -127,7 +148,7 @@ function blocs(brut) {
   let skip = 0, contact = 0, rej = 0; const v3 = new THREE.Vector3(), sommetsDedans = (g, mx) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { v3.fromBufferAttribute(P, i).applyMatrix4(mx); if (dist(v3.x, v3.z) < .3) return true; } return false; }; const kitG = Array.from({ length: 9 }, (_, i) => gros(i+1)), mat = matiere('roc_r'), IG = kitG.map(() => []), IM = kitG.map(() => []), R = alea(9), { poses, ng } = POSES; let viol = 0;
   poses.forEach((p, n) => { const c = p.c, S = p.sz/M;
     if (p.gros) { const g = kitG[n%9], H = p.dalle ? 3.2 : p.sz*(1.05+R()*.35), Wd = p.sz, Dp = p.sz*(.75+R()*.2);
-      const f = (u, v) => brut(c.x+u*p.X.x*S*.5+v*p.Z.x*S*.4, c.z+u*p.X.z*S*.5+v*p.Z.z*S*.4); let hh = H/M, y; const base = Math.min(f(0, 1), f(-1, 1), f(1, 1), f(0, 0), f(-1, 0), f(1, 0));
+      const f = (u, v) => { const x = c.x+u*p.X.x*S*.5+v*p.Z.x*S*.4, z = c.z+u*p.X.z*S*.5+v*p.Z.z*S*.4; return Math.min(brut(x, z), plAt(x, z)); }; let hh = H/M, y; const base = Math.min(f(0, 1), f(-1, 1), f(1, 1), f(0, 0), f(-1, 0), f(1, 0));
       if (p.dalle) y = Math.max(f(0, 1), f(-1, 1), f(1, 1), f(0, 0), f(-1, 0), f(1, 0), f(0, -1))+.15/M-hh/2;
       else { y = base-.17*hh+hh/2; const w = piedMur(c.x, c.z, brut); if (w) { const lim = w.y+.9*Math.max(0, w.d-.5*p.sz-.5)/M, top = y+hh/2; if (top > lim) { hh = (lim-base)/.83; if (hh*M < 1.2) { skip++; return; } y = base-.17*hh+hh/2; contact++; } } }
       const sc = new THREE.Vector3(Wd/M/g.userData.l, hh/g.userData.h, Dp/M/g.userData.p);
@@ -167,6 +188,17 @@ function boiseNord(t) {
     const k = R(), sorte = vn(px, pz, 90) > .45 ? (k < .85 ? 0 : 1) : (k < .25 ? 0 : 1), H = sorte === 0 ? .030+.018*R() : .026+.016*R(); L.push(px, pz, y, H, H*(sorte === 1 ? .33 : .21), sorte, -2); }
   return Float32Array.from(L);
 }
+// R035: soft forest edge. The dense far forest stops on the straight border of the near map; inside the border, trees are added in a 100 m band, density rising toward the border, irregular by value noise
+function boiseLisiere(t) {
+  const m = t.meta, R = alea(83), pas = 4.5/M, L = [], X1 = m.X0+m.n[1]*m.PAS-.03, Z1 = m.Z0+m.n[0]*m.PAS-.03, B = 100/M;
+  for (let x = m.X0+.03; x < X1; x += pas) for (let z = m.Z0+.03; z < Z1; z += pas) {
+    const px = x+(R()-.5)*pas*.9, pz = z+(R()-.5)*pas*.9, e0 = Math.min(px-m.X0, X1-px, pz-m.Z0, Z1-pz); if (e0 < .03 || e0 > B) continue;
+    const y = t.hauteur(px, pz), e = 1.5/M, g = Math.atan(Math.hypot((t.hauteur(px+e, pz)-t.hauteur(px-e, pz))/(2*e), (t.hauteur(px, pz+e)-t.hauteur(px, pz-e))/(2*e)))*57.3;
+    if (!(y > Y_LAC+.002) || g > 36 || dist(px, pz) < 8) continue;
+    const p = (1-e0/B)**1.3*(.35+.65*liss(.25, .6, vn(px+3, pz-8, 38)))*.7; if (R() > p) continue;
+    const k = R(), sorte = k < .8 ? 0 : 1, H = sorte === 0 ? .030+.018*R() : .026+.016*R(); L.push(px, pz, y, H, H*(sorte === 1 ? .33 : .21), sorte, -2); }
+  return Float32Array.from(L);
+}
 export function prepareFacette(t) {
   const lac = t.meta.lac, aLac = new Map(); let lacN = 0;
   const filtre = (k, test) => { const a = t[k]; if (!a || !a.length) return 0; const keep = new Float32Array(a.length); let n = 0, ret = 0; for (let o = 0; o+6 < a.length; o += 7) { if (test(a[o], a[o+1], a[o+4])) { ret++; continue; } keep.set(a.subarray(o, o+7), n); n += 7; } t[k] = keep.slice(0, n); return ret; };
@@ -174,7 +206,7 @@ export function prepareFacette(t) {
   const lacFin = (x, z) => t.hauteurFine(x, z) < Y_LAC+3/M && enLac(lac, x, z, 2);
   let n0 = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (lacFin(a[o], a[o+1])) n0++; }
   journal(`arbres dans le lac ou à moins de 2 m de la rive, relief d'origine (page sans facettes) : ${n0}`);
-  const ajout = FAC ? (() => { const a = boise(t), b = boiseNord(t), c = new Float32Array(a.length+b.length); c.set(a); c.set(b, a.length); return c; })() : null; if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
+  const ajout = FAC ? (() => { const a = boise(t), b = boiseNord(t), l = boiseLisiere(t), c = new Float32Array(a.length+b.length+l.length); c.set(a); c.set(b, a.length); c.set(l, a.length+b.length); return c; })() : null; if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
   for (const k of ['arbres', 'foret']) { const r = filtre(k, (x, z, rr) => { tot++; if (surLac(x, z)) { lacN++; return true; } if (x*M > 15 && x*M < 40.5 && z*M > -116 && z*M < -34) { bandeN++; return true; } if (pl.bande(x, z)) { bandeN++; return true; } { const q = pl.poses.find(p => dansBloc(p, x, z, 2.5/M+rr)); if (q) { if (blocN < 2) journal(`debug arbre ${x.toFixed(4)},${z.toFixed(4)} r=${rr} dans bloc sz=${q.sz} gros=${q.gros} dalle=${q.dalle} c=${q.c.x.toFixed(4)},${q.c.z.toFixed(4)} X=${q.X.x.toFixed(2)},${q.X.z.toFixed(2)} Z=${q.Z.x.toFixed(2)},${q.Z.z.toFixed(2)}`); blocN++; return true; } } return false; }); }
   if (ajout) { const keep = []; for (let o = 0; o < ajout.length; o += 7) if (!pl.poses.some(p => dansBloc(p, ajout[o], ajout[o+1], 2.5/M)) && !surLac(ajout[o], ajout[o+1])) keep.push(...ajout.slice(o, o+7)); const f = t.foret, n = new Float32Array(f.length+keep.length); n.set(f); n.set(keep, f.length); t.foret = n; journal(`reboisement des pentes autour du cours de vol : ${keep.length/7} arbres ajoutés (cours de vol et nappes nues du nord)`); }
   let reste = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (pl.poses.some(p => dansBloc(p, a[o], a[o+1], 0)) || surLac(a[o], a[o+1])) reste++; }

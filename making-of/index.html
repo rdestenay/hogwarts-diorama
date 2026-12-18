@@ -13,7 +13,7 @@
 <p>Rebuilding the castle of the HBO series in 3D, from a handful of promotional shots to a diorama-style web viewer. This page follows the whole process, including the approaches that were dropped.</p>
 </header>
 <nav>
-<a href="#start">Start</a><a href="#cameras">Cameras</a><a href="#depth">Depth</a><a href="#segmentation">Segmentation</a><a href="#castle">Castle</a><a href="#terrain">Terrain</a><a href="#viewer">Viewer</a><a href="#extras">Extras</a><a href="#checks">Checks</a><a href="#lessons">Lessons</a>
+<a href="#start">Start</a><a href="#cameras">Cameras</a><a href="#depth">Depth</a><a href="#segmentation">Segmentation</a><a href="#castle">Castle</a><a href="#terrain">Terrain</a><a href="#viewer">Viewer</a><a href="#extras">Extras</a><a href="#checks">Checks</a><a href="#claude">With Claude</a><a href="#lessons">Lessons</a>
 </nav>
 <main>
 
@@ -84,7 +84,7 @@
 <p>The first model is a set of simple volumes (boxes, prisms, cones, cylinders, arched blocks) placed directly on the frames in a 3D editor. Vertices and edges can be dragged on the image; constraints keep the plan coherent (coplanar faces, symmetric points, aligned edges, same height, object standing on the ground). The scene has well over two thousand constraints, solved live, and the camera can be adjusted at the same time.</p>
 <figure><img src="images/tool_castle_editor.webp" alt="Scene editor with coloured volumes over a film frame" loading="lazy"><figcaption>The scene editor on shot 6: coloured volumes, named vertices and the constraint list on the right. The interface is in French.</figcaption></figure>
 <h3>Procedural zones</h3>
-<p>The volumes are then replaced, one zone at a time, by detailed procedural models. Each zone (north tower, village, east keep, central towers, central keep, cloister, great hall, gatehouse, astronomy courtyard, south side, flying lawn, paths...) is its own Python module that builds the geometry from a shared vocabulary: walls, windows, buttresses, cornices, battlements, dormers, pinnacles, roofs, repeated cleanly. The rules the zones follow, in order:</p>
+<p>The volumes are then replaced, one zone at a time, by detailed procedural models. Most of this code was written with Claude (see <a href="#claude">section 10</a>). Each zone (north tower, village, east keep, central towers, central keep, cloister, great hall, gatehouse, astronomy courtyard, south side, flying lawn, paths...) is its own Python module that builds the geometry from a shared vocabulary: walls, windows, buttresses, cornices, battlements, dormers, pinnacles, roofs, repeated cleanly. The rules the zones follow, in order:</p>
 <ol>
 <li>The plan must make sense on its own: symmetry, shared axes, walls that meet. No pixel-fitting at the cost of coherence.</li>
 <li>Use the image and the depth difference to find what is missing, misplaced or wrongly proportioned.</li>
@@ -133,7 +133,7 @@
 <figure><img src="images/viewer_marauders_map.webp" alt="Marauder's Map overlay" loading="lazy"><figcaption>The Marauder's Map.</figcaption></figure>
 </div>
 <h3>Keeping it light</h3>
-<p>The page must open quickly on ordinary hardware. The castle exists at three quality levels (about 700k, 460k and 270k triangles for high, medium and low) with simplified windows and mouldings from a distance; the terrain and trees use flat-shaded facets and need no photo textures; textures are shared across zones. Cold start is about 2.6 seconds on the test machine, and quality adjusts automatically to the frame rate.</p>
+<p>The page must open quickly on ordinary hardware. The castle is now a single level of detail of about 700k triangles (earlier builds had three levels, with simplified windows and mouldings from a distance), with calmer facades when seen from afar; the terrain and trees use flat-shaded facets and need no photo textures; textures are shared across zones. Cold start is about 2.6 seconds on the test machine, and quality adjusts automatically to the frame rate.</p>
 </section>
 
 <section id="extras">
@@ -167,8 +167,44 @@
 <p>Other checks are automatic: a ground check that looks for walls that do not reach the terrain or terrain that cuts through floors, an audit of roads, doors, walls and towers ranked by how visible they are, and a rebuild that must finish without errors before anything goes online. Every release keeps a backup and a one-line rollback.</p>
 </section>
 
+<section id="claude">
+<h2><span>10</span>Built with Claude</h2>
+<p>Most of the code and tooling in this project was written with Claude, an AI model made by Anthropic, used through Claude Code. This section says plainly who did what.</p>
+<h3>Who decides, who writes</h3>
+<p><strong>The human side.</strong> The reference images (the promo shots) and the goal come from the project owner, as do the aesthetic decisions: a single "diorama" style of assets, a calm look, nothing that looks machine-made, and corrections such as walling up doors that lead nowhere or removing an invented turret. Problems are reported from inside the viewer with a feedback tool: the person frames a view, circles the problem and types a comment; the tool saves the screenshot, the exact camera, the season, time and weather, and the list of objects visible in the frame. A report is only marked resolved once its author has checked it.</p>
+<p><strong>The Claude side.</strong> Claude wrote the Python modules that build the castle zone by zone, the constraint solver of the scene editor, the camera and depth tools, the comparison scripts, the web viewer, the asset generators and the publishing scripts. It ran the experiments, rendered the model from the film cameras, compared the result with the frames, and proposed or applied the fixes. It does not see the film the way a person does: it reads the comparison images and the numbers, which is why the human check stays decisive.</p>
+<h3>Parallel work and written rules</h3>
+<p>The work was split between several Claude sub-agents (castle zones, terrain, trees, interface, publication) coordinated by one main session. Each received a written brief. The zone brief, for example, asks for a plan that makes sense on its own before any pixel-fitting, for walls that go below the terrain, for at least four compare-and-correct cycles in every camera that sees the zone, and for at most 250,000 triangles per zone. The shared rules were kept in files (a rules file for the zone agents, a style charter for the diorama look, a night journal of what was published) so that an agent starting from scratch could read them:</p>
+<ul>
+<li>fidelity to the images first; nothing invented without a function;</li>
+<li>measure and trace the root cause before adding a corrective step;</li>
+<li>check a report against the model when the ticket is created, not only afterwards;</li>
+<li>a backup before every modification, with a one-line rollback.</li>
+</ul>
+<h3>Numbers, from the project files</h3>
+<ul>
+<li>The feedback tracker holds <strong>36 reports</strong>, all created on 18 December 2026 between 11:10 and 16:14: 32 marked resolved, 3 in progress, 1 open. Several carry up to three annotated views.</li>
+<li><strong>66</strong> version snapshots are kept in the project, each a restorable copy of the viewer or data taken before a change.</li>
+<li>The terrain went through about twenty-six stages (section 6), and the published trees are <strong>26</strong> faceted models.</li>
+</ul>
+<h3>The asset sheets</h3>
+<p>Every family of assets was designed on a test sheet before going into the viewer: all models, variants and seasons rendered side by side under the same light, so that they can be compared as a set. The sheets below are the working documents. Their French labels were removed for this page.</p>
+<p><strong>Trees.</strong> They follow the same rule as the rocks: no texture, large flat faces, sharp edges, one slightly different tint per face, readable silhouettes. Each model is a trunk and branches made of faceted tubes, topped with four to six foliage masses (subdivided icosahedra with displaced vertices, flattened underneath); conifers are five to seven stacked skirts with a sharp tip. Three broadleaf shapes (a spreading oak, an ovoid beech, a slender birch), three conifers and three Scots pines come in three seasons: green, autumn colours, and bare branches or snow on each tier in winter. Each model is a few hundred triangles at most, and the geometry is drawn instanced in the viewer.</p>
+<figure><img src="images/assets_trees_seasons.webp" alt="Sheet of broadleaf trees and conifers in summer, autumn and winter" loading="lazy"><figcaption>Sheet for the main families. Rows, top to bottom: broadleaf in summer, autumn and winter, then conifers in summer, autumn and winter (snow on every tier). Last column: close view.</figcaption></figure>
+<figure><img src="images/assets_trees_species.webp" alt="Sheet of species: willow, yew, holly, rowan, coppice, old oak, larch, juniper, stump" loading="lazy"><figcaption>Species sheet, two variants each, in summer, autumn and winter, plus a close view. Rows: weeping willow, yew, holly, rowan, coppice birch and alder, gnarled old oak, larch, juniper, stump and dead tree.</figcaption></figure>
+<p><strong>Faceted rocks.</strong> The painted rock of the castle cliff was first replaced by a faceted terrain, then by instanced rocks of a few shapes: in one of the tests, 130 large rocks (6 to 14 m) and 45 medium ones (2 to 5 m) from nine shapes, for about 9,400 added triangles in 16 draw calls. The aim is a readable, hand-cut look from far away; up close the cliff is still coarse.</p>
+<figure><img src="images/assets_rocks.webp" alt="Cliff under the castle, two rock versions compared at three distances" loading="lazy"><figcaption>Cliff test, version 2 (left) against version 3 (right), from far, close and on the west slope.</figcaption></figure>
+<p><strong>Animals and people.</strong> The four animals cut in the courtyard hedge (lion, eagle, badger, snake) rest on a small loop of 14 to 19 seconds (breathing, head, tail, wings). Only when the camera is close, and only every two to three minutes, one of them takes a few steps and comes back exactly to its place; far away nothing is computed. Their animation is baked by a chain of Python scripts into a small data file. The Quidditch match uses the same idea: two teams of seven, the Quaffle, Bludgers and Snitch, with trajectories stored in a small texture and read by the shaders from the clock, so JavaScript does almost nothing per frame. Students walking in the castle follow paths computed and checked on the real model, so they enter and leave through doors that lead somewhere and never cross each other.</p>
+<figure><img src="images/assets_topiary.webp" alt="Hedge lion walking across the courtyard, frames over 21 seconds" loading="lazy"><figcaption>The hedge lion, test frames from the rest position to a short walk (an earlier textured rendering).</figcaption></figure>
+<figure><img src="images/assets_players.webp" alt="Quidditch player on a broom in front of the stands" loading="lazy"><figcaption>A Quidditch player, close views (an earlier textured rendering). The outfit follows the teaser: crimson robe with gold bands.</figcaption></figure>
+<p><strong>Magic.</strong> The effects are separate modules (floating candles, the Patronus over the lake, owls, a phoenix, the giant squid, fireworks, lit windows), each tested on its own page before being merged, and each cut when the camera does not see it.</p>
+<figure><img src="images/assets_magic.webp" alt="Night views with boats, floating candles, lit windows, a Patronus on the lake, fireworks" loading="lazy"><figcaption>Magic test views (earlier textured rendering): boats on the lake, the candles of the great hall, lit windows, the Patronus, fireworks, a calm evening.</figcaption></figure>
+<h3>What this does not mean</h3>
+<p>The result is not a button press. The sources are a few film frames with no data; the geometry is an interpretation, checked by a person who knows the film, and several parts remain approximate (see the limits). Where Claude and the film disagreed, the film and the owner's decision prevailed.</p>
+</section>
+
 <section id="lessons">
-<h2><span>10</span>Lessons and limits</h2>
+<h2><span>11</span>Lessons and limits</h2>
 <ul>
 <li>A coherent plan beats a pixel-perfect one. Matching one camera exactly usually breaks another.</li>
 <li>Monocular depth is excellent for finding errors and poor as a source of geometry. Parallax is the opposite and needs camera motion that clips often lack.</li>

@@ -19,7 +19,7 @@ function matiere(cle) {
     couleur: `vec3 q=pM*293.;vec3 nF=normalize(cross(dFdx(pM),dFdy(pM)));if(dot(nF,relM)>0.)nF=-nF;float r=vT.y;
  vec3 ro=${ROCFAC}*(.88+.24*r)*mix(vec3(.92,.95,1.0),vec3(1.03,1.03,1.03),smoothstep(-.1,.9,nF.y));
  vec3 c=ro;float ru=1.;c=neigeS(c,q,nF,1.,.62,9.,ru);rugosite=ru;diffuseColor.rgb=c;`,
-    sortie: `outgoingLight*=mix(1.,mix(.38,.7,uNeige),uNuit);vec2 ul=(pM.xz-uLumCadre.xy)/uLumCadre.zw;vec3 lS=texture2D(uLumSol,ul).rgb;float mL=max(lS.r,lS.g);lS*=mix(1.,mL*mL/(mL*mL+.5),uNeige);outgoingLight+=diffuseColor.rgb*lS/(1.+mL*(.5+2.2*uNeige))*mix(1.9,1.15,uNeige)*uNuit;` });
+    sortie: `outgoingLight*=mix(1.,mix(.3,.6,uNeige),uNuit);vec2 ul=(pM.xz-uLumCadre.xy)/uLumCadre.zw;vec3 lS=texture2D(uLumSol,ul).rgb;float mL=max(lS.r,lS.g);lS*=mix(1.,mL*mL/(mL*mL+.5),uNeige);outgoingLight+=diffuseColor.rgb*lS/(1.+mL*(.5+2.2*uNeige))*mix(1.05,.7,uNeige)*uNuit;` });
 }
 let EMP = null;          // distance to buildings (m), 1.17 m grid (emprise_roc.py)
 const dist = (x, z) => { if (!EMP) return 99; const j = Math.floor((x-EMP.X0)/EMP.PAS), i = Math.floor((z-EMP.Z0)/EMP.PAS); return i < 0 || j < 0 || i >= EMP.n[0] || j >= EMP.n[1] ? 99 : EMP.d[i*EMP.n[1]+j]/10; };

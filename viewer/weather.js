@@ -11,12 +11,12 @@ Object.assign(U, { uMouille: u(0), uOmbreN: u(0), uVent: u(0), uDerive: u(.012),
 const CALME = { couvert: 0, brume: 0, ciel: [1, 1, 1], amb: [1, 1, 1], direct: [1, 1, 1], mouille: 0, vent: 0, allure: 1, ombres: 0, pluie: 0, flocons: 0, feuilles: 0, eclairs: 0, arc: 0, nuages: 0 };
 const TEMPS = {
   Showers: { couvert: .50, nuages: .05, brume: .06, ciel: [.88, .92, .97], amb: [.92, .95, 1], direct: [1.3, 1.2, 1.05], mouille: .75, vent: .15, allure: 1.6, ombres: .5, pluie: .6, arc: 1 },
-  Cloudy: { couvert: .46, nuages: .10, brume: .02, ciel: [.96, .97, 1], direct: [1.15, 1.1, 1.03], allure: 2.2, ombres: .85, vent: .1 },
+  Cloudy: { couvert: 1, nuages: .10, brume: .10, ciel: [1.24, 1.10, .98], direct: [1.15, 1.1, 1.03], allure: 2.2, ombres: .85, vent: .1 },
   Thunderstorm: { couvert: 1, nuages: .04, brume: .11, ciel: [.30, .34, .44], amb: [.46, .52, .66], direct: [1.15, 1.05, .9], mouille: 1, vent: .55, allure: 3, ombres: .3, pluie: 1, eclairs: 1 },
   Rain: { couvert: .72, brume: .13, ciel: [.64, .68, .75], amb: [.80, .86, .96], direct: [.95, .98, 1.05], mouille: .95, vent: .3, allure: 1.4, ombres: .2, pluie: .75, feuilles: .5 },
   Windy: { couvert: .12, nuages: .08, ciel: [.95, .97, 1], direct: [1.1, 1.06, 1], vent: 1, allure: 6, ombres: .75, feuilles: 1 },
   Snowfall: { couvert: .60, brume: .17, ciel: [.97, .99, 1.02], amb: [.97, .99, 1.02], allure: .8, flocons: 1 },
-  Overcast: { couvert: .70, brume: .07, ciel: [.92, .97, 1.04], amb: [.94, .98, 1.03], direct: [.95, 1, 1.06], allure: .8 } };
+  Overcast: { couvert: .95, brume: .14, ciel: [1.2, 1.08, .98], amb: [.97, .99, 1.02], direct: [.9, .95, 1.02], allure: .8, ombres: .25 } };
 const SAISONS = [['Clear', 'Showers', 'Cloudy'], ['Clear', 'Cloudy', 'Thunderstorm'], ['Clear', 'Rain', 'Windy'], ['Clear', 'Snowfall', 'Overcast']];
 const CLES = Object.keys(CALME), plat = m => CLES.flatMap(k => m[k] ?? CALME[k]), DUREE = 2.5;
 // the wind blows in the direction the clouds go

@@ -1,11 +1,20 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Hogwarts Diorama</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23c9a46a' d='M2 15V6h2v1h1V3l3-3 3 3v4h1V6h2v9H9v-3a1 1 0 0 0-2 0v3z'/></svg>"><link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23c9a46a' d='M2 15V6h2v1h1V3l3-3 3 3v4h1V6h2v9H9v-3a1 1 0 0 0-2 0v3z'/></svg>"><link rel="stylesheet" href="parchment/parchment.css"><link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="static.css"><script src="static.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script></head><body>
 <canvas id="vue"></canvas><div id="film"><img id="filmImg" alt=""></div><div id="cadre"></div><div id="coupe" hidden><i></i><b id="coupeA"></b><b id="coupeB"></b></div>
 <div id="toast"></div><div id="attente"><span>Loading the castle…</span></div>
-<div id="titre"></div><aside id="cams" class="ui"><button id="camLibre" class="on"></button><button id="camPlus"></button><div id="camListe"></div><label id="opac" hidden><span id="opacT"></span><input type="range" id="opacite" min="0" max="1" step=".01" value="0.5"></label></aside>
-<section id="amb" class="ui"><button id="mtn"></button><div id="moments" role="group"></div><div id="saisons" role="group"></div></section>
+<div id="titre"></div>
+<div id="gauche" class="ui">
+<div id="barre" class="plaque"><div id="modes" role="group"></div></div>
+<div id="corps">
+<div id="sous" class="plaque" hidden><button id="vigB" type="button" aria-expanded="true" aria-controls="camListe" hidden></button><div id="camListe" hidden></div><label id="opac" hidden><span id="opacT"></span><input type="range" id="opacite" min="0" max="1" step=".01" value="0.5"></label><div id="poi" role="group" hidden></div></div>
+<div id="cadrans" class="plaque">
+<div class="cadran"><div class="disque"><svg class="deco" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48.5"/><circle cx="50" cy="50" r="46" class="f"/><circle cx="50" cy="50" r="36" class="orb"/><path class="lo" d="M50 47.500L52.500 50 50 52.500 47.500 50z"/></svg><div id="saisons" class="rond" role="radiogroup"></div></div><span class="nomC" id="nSaison"></span></div>
+<div class="cadran"><div class="disque"><svg class="deco" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48.5"/><circle cx="50" cy="50" r="46" class="f"/><circle cx="50" cy="50" r="36" class="orb"/></svg><div id="moments" class="rond" role="radiogroup"></div><button id="mtn" type="button"></button></div><span class="nomC" id="nMoment"></span></div>
+<div class="cadran"><div class="disque"><svg class="deco" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48.5"/><circle cx="50" cy="50" r="46" class="f"/><circle cx="50" cy="50" r="36" class="orb"/><path class="lo" d="M50 47.500L52.500 50 50 52.500 47.500 50z"/></svg><div id="meteos" class="rond" role="radiogroup"></div></div><span class="nomC" id="nMeteo"></span></div>
+</div></div></div>
+<div id="pied" class="ui"></div>
 <section id="etat" class="ui"><button id="etatB" aria-expanded="false"><i id="voyant"></i><span id="etatT">…</span><span id="ms"></span></button><div id="etatP" hidden></div></section>
 <button id="aide" class="ui">?</button><div id="aideP" hidden></div>
 <script type="module" src="app.js"></script></body></html>

@@ -6,25 +6,28 @@
 #carte.vue .cpc{transform:none}
 /* border: double ink line, slightly inset from the edge */
 #carte .cpc::before{content:"";position:absolute;inset:max(9px,1.1%);border:1.5px solid rgba(75,51,32,.78);outline:1px solid rgba(75,51,32,.5);outline-offset:3px;pointer-events:none;z-index:6;border-radius:1px}
-#carte .cvue{position:absolute;overflow:hidden;cursor:grab;touch-action:none}
+#carte .cvue{position:absolute;overflow:hidden;cursor:grab;touch-action:none
+  /* fixed faded edge: the mask is on the window, not on the plane, so it keeps the same softness at every zoom */
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent),linear-gradient(0deg,transparent,#000 26px,#000 calc(100% - 26px),transparent);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent),linear-gradient(0deg,transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-composite:intersect}
 #carte .cvue.tire{cursor:grabbing}
 #carte .ctoile{position:absolute;left:0;top:0;transform-origin:0 0;--z:1}
 #carte .ctoile>img{position:absolute;inset:0;width:100%;height:100%;display:block;mix-blend-mode:multiply;pointer-events:none;-webkit-user-drag:none;
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent),linear-gradient(0deg,transparent,#000 3%,#000 97%,transparent);-webkit-mask-composite:source-in;
-  mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent),linear-gradient(0deg,transparent,#000 3%,#000 97%,transparent);mask-composite:intersect}
+}
 #carte canvas.cpas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
 /* labels: constant size on screen whatever the zoom (inverse scale around the targeted point) */
 #carte .cet{position:absolute;width:0;height:0;transform:scale(calc(1/var(--z)));transform-origin:0 0}
 #carte .cet button{position:absolute;left:0;top:0;transform:translate(-50%,-50%);padding:2px 5px;margin:0;border:0;background:none;cursor:pointer;white-space:nowrap;
-  font:400 13.5px/1.1 var(--police-texte);letter-spacing:.07em;color:var(--pc-encre);text-shadow:0 0 3px #f1e4c2,0 0 6px #f1e4c2,0 0 9px rgba(241,228,194,.9);-webkit-tap-highlight-color:transparent}
-#carte .cet.grand button{font:700 11.5px/1.1 var(--police-titre);letter-spacing:.3em;color:var(--pc-encre-douce);text-transform:uppercase}
-#carte .cet.eau button{color:#33505a}
-#carte .cet.bois button{color:#47491f}
+  font:400 15px/1.1 var(--police-texte);letter-spacing:.05em;color:#241709;-webkit-tap-highlight-color:transparent;
+  text-shadow:-1px -1px 0 #f4e8cc,1px -1px 0 #f4e8cc,-1px 1px 0 #f4e8cc,1px 1px 0 #f4e8cc,0 -1.5px 0 #f4e8cc,0 1.5px 0 #f4e8cc,-1.5px 0 0 #f4e8cc,1.5px 0 0 #f4e8cc,0 0 5px #f4e8cc,0 0 9px rgba(244,232,204,.95)}
+#carte .cet.grand button{font:700 12.5px/1.1 var(--police-titre);letter-spacing:.28em;color:#4a3720;text-transform:uppercase}
+#carte .cet.eau button{color:#1f3c47}
+#carte .cet.bois button{color:#32350f}
 #carte .cet button:hover,#carte .cet button:focus-visible{color:#8c2b17;outline:0}
 #carte .cet button:focus-visible{box-shadow:0 0 0 1.5px rgba(75,51,32,.7);border-radius:2px}
 #carte .cet i{position:absolute;left:0;top:0;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border:1.2px solid var(--pc-encre);border-radius:50%;background:var(--pc-papier-clair);box-shadow:0 0 0 1.5px rgba(241,228,194,.8)}
 #carte .cet svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-#carte .cet svg line{stroke:var(--pc-encre);stroke-width:1;stroke-opacity:.7}
+#carte .cet svg line{stroke:var(--pc-encre);stroke-width:1.1;stroke-opacity:.8}
 #carte .cet:hover svg line{stroke:#8c2b17}
 /* compass rose and scale */
 #carte .crose{position:absolute;pointer-events:none;color:var(--pc-encre)}
@@ -36,14 +39,12 @@
 #carte .cecrit span{opacity:0;transition:opacity .45s ease}
 #carte .cecrit span.o{opacity:1}
 #carte .cecrit.fond{transition:opacity 1.3s ease;opacity:0}
-/* the views menu stays above the map, reduced to its button: click it again to close */
-body.carte-ouverte #cams{z-index:31}
-body.carte-ouverte #cams>*:not(#v_carte){display:none}
-#cams #v_carte.on{background:rgba(201,164,106,.22)}
+/* the map button (bottom center) stays above the map: click it again to close */
+body.carte-ouverte #pied{z-index:31}
 @media (max-width:700px),(pointer:coarse) and (max-height:520px){
   #carte .cecrit{top:62px;font-size:15px;letter-spacing:.06em}
   #carte .cpc{border-radius:0!important;box-shadow:none}
-  #carte .cet button{font-size:12.5px;padding:5px 6px}
-  #carte .cet.grand button{font-size:10.5px}
+  #carte .cet button{font-size:15.5px;padding:5px 6px}
+  #carte .cet.grand button{font-size:11.5px}
 }
 @media (prefers-reduced-motion:reduce){#carte,#carte .cpc,#carte .cecrit span,#carte .cecrit.fond{transition:none}}

@@ -9,9 +9,10 @@ export async function camerasDonnees(poses) {
   return C;
 }
 export function listeCameras(C, hote, choisit) {          // thumbnail grid, in the order of ORDRE; the name stays as a tooltip and for screen readers
-  hote.replaceChildren(); for (const c of ORDRE) { if (!C[c]) continue; const b = document.createElement('button'), i = new Image(224, 126); b.className = 'vig'; b.dataset.c = c; b.title = C[c].label; b.setAttribute('aria-label', C[c].label); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.src = `thumbnails/${c}.webp`; b.append(i); b.onclick = () => choisit(c); hote.append(b); }          // thumbnails rendered by our model (outils/vignettes.sh), loaded only when the list is open
+  hote.replaceChildren(); for (const c of ORDRE) { if (!C[c] && c !== 'cabane') continue; const nom = C[c]?.label ?? camera(c), b = document.createElement('button'), i = new Image(224, 126); b.className = 'vig'; b.dataset.c = c; b.title = nom; b.setAttribute('aria-label', nom); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.src = `thumbnails/${c}.webp`; b.append(i); b.onclick = () => choisit(c); hote.append(b); }          // thumbnails rendered by our model (outils/vignettes.sh), loaded only when the list is open
 }
 // black bars of the film (top and bottom, same height): removed from the overlay
+export const imageFilm = k => k.film ?? (k.image ? '/editeur_chateau/' + k.image : '');
 export function sansBandes(im) {
   im.style.clipPath = ''; const h = 270, c = document.createElement('canvas'); c.width = 48; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); try { x.drawImage(im, 0, 0, 48, h); } catch { return; } const d = x.getImageData(0, 0, 48, h).data;
   const noire = y => { let m = 0; for (let i = 0; i < 48; i++) m += Math.max(d[4*(y*48+i)], d[4*(y*48+i)+1], d[4*(y*48+i)+2]) > 14; return m <= 2; }; let a = 0, b = 0; while (a < h/3 && noire(a)) a++; while (b < h/3 && noire(h-1-b)) b++;

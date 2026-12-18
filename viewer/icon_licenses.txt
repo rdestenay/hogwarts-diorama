@@ -1,0 +1,57 @@
+Icônes de la page icones_erable.html : copiées une fois depuis Iconify (api.iconify.design) en SVG, intégrées localement, aucune requête externe dans la page.
+
+Tabler Icons [tabler]
+  Licence : MIT
+  Auteur : Paweł Kuna
+  Source : https://github.com/tabler/tabler-icons
+  Obligation : Aucune attribution obligatoire (garder la mention de licence MIT)
+
+Material Design Icons (Pictogrammers) [mdi]
+  Licence : Apache 2.0
+  Auteur : Pictogrammers
+  Source : https://github.com/Templarian/MaterialDesign
+  Obligation : Mention de licence Apache 2.0 à conserver
+
+Font Awesome Free 6 (Brands) [fa6-brands]
+  Licence : CC BY 4.0
+  Auteur : Fonticons, Inc. / Dave Gandy
+  Source : https://fontawesome.com/license/free
+  Obligation : ATTRIBUTION OBLIGATOIRE : « Font Awesome Free by @fontawesome, CC BY 4.0 »
+
+Font Awesome Free 6 (Solid) [fa6-solid]
+  Licence : CC BY 4.0
+  Auteur : Fonticons, Inc. / Dave Gandy
+  Source : https://fontawesome.com/license/free
+  Obligation : ATTRIBUTION OBLIGATOIRE : « Font Awesome Free by @fontawesome, CC BY 4.0 »
+
+game-icons.net [game-icons]
+  Licence : CC BY 3.0
+  Auteur : Lorc (maple-leaf), voir https://game-icons.net
+  Source : https://game-icons.net/1x1/lorc/maple-leaf.html
+  Obligation : ATTRIBUTION OBLIGATOIRE : « Icon by Lorc, https://lorcblog.blogspot.com, CC BY 3.0 via game-icons.net »
+
+MingCute Icon [mingcute]
+  Licence : Apache 2.0
+  Auteur : MingCute Design
+  Source : https://github.com/Richard9394/MingCute
+  Obligation : Mention de licence Apache 2.0 à conserver
+
+Google Material Symbols [material-symbols]
+  Licence : Apache 2.0
+  Auteur : Google
+  Source : https://github.com/google/material-design-icons
+  Obligation : Mention de licence Apache 2.0 à conserver (pas de feuille d'érable dans cette bibliothèque)
+
+Phosphor Icons [ph]
+  Licence : MIT
+  Auteur : Phosphor Icons
+  Source : https://github.com/phosphor-icons/core
+  Obligation : Mention de licence MIT à conserver
+
+Lucide [lucide]
+  Licence : ISC
+  Auteur : Lucide Contributors
+  Source : https://github.com/lucide-icons/lucide
+  Obligation : Mention de licence ISC à conserver
+
+Choix retenu : à compléter. Les icônes choisies seront recopiées dans interface.js avec leur mention.

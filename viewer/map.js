@@ -3,7 +3,7 @@
 // MODE D'EMPLOI (page principale) :
 //   import { Carte } from './carte.js';
 //   const carte = new Carte({ vers: (x, y, z, d) => pose(300, 26, d, new THREE.Vector3(x, y, z)), onOuvre: () => fiches.ferme?.(true), onFerme: () => {} });
-//   -> adds the "Marauder's Map" button at the end of the #cams menu views. Nothing else exists until the map is opened: no image, no loop, no listener.
+//   -> adds the "Marauder's Map" button in the "hote" element (bottom centre), otherwise at the end of the #cams menu views. Nothing else exists until the map is opened: no image, no loop, no listener.
 //   vers(x, y, z, d): x, y, z in scene units (point to aim at), d = camera distance in meters; the page puts its camera flight there.
 //   carte.ouvre(), carte.ferme(), carte.ouverte ; carte.dispose().
 // Closing: click the button again, Esc, click outside the parchment, or click on a label (which takes the camera to the place). No cross.
@@ -19,10 +19,12 @@ const PLACES = {
 const GRAND = new Set(['quidditch', 'flying', 'lake', 'forest']);
 
 export class Carte {
-  constructor({ vers = null, onOuvre = () => {}, onFerme = () => {}, apres = null, texte = "Marauder's Map" } = {}) {
+  constructor({ vers = null, onOuvre = () => {}, onFerme = () => {}, apres = null, hote = null, texte = "Marauder's Map", aide = '' } = {}) {
     Object.assign(this, { vers, onOuvre, onFerme, ouverte: false, mort: false, pret: null, s: 1, x: 0, y: 0 });
     this.bouton = el('button', '', texte); this.bouton.id = 'v_carte'; this.bouton.type = 'button'; this.bouton.setAttribute('aria-haspopup', 'dialog'); this.bouton.setAttribute('aria-expanded', 'false');
     this.bouton.onclick = () => (this.ouverte ? this.ferme() : this.ouvre());
+    if (aide) { this.bouton.title = aide; this.bouton.setAttribute('aria-label', texte); }
+    if (hote) { hote.append(this.bouton); return; }          // button placed in the given element (current page: at the bottom, center)
     const vues = [...document.querySelectorAll('#cams > button[id^="v_"]')], ancre = apres || vues[vues.length-1] || document.getElementById('camLibre');
     if (ancre) ancre.after(this.bouton); else document.body.append(this.bouton);
   }
@@ -49,13 +51,13 @@ export class Carte {
     const P = this.P, K = 293, L = [];
     for (const l of lieux) if (l.actif !== false && l.ancre) { const b = l.boite, d = b ? Math.hypot(b[1][0]-b[0][0], b[1][2]-b[0][2])*K : 40; L.push({ id: l.id, nom: l.nom, a: l.ancre, d: Math.min(260, Math.max(48, d*1.5)) }); }
     for (const l of extra) L.push({ id: l.id, nom: l.nom, a: l.ancre, d: l.dist });
-    this.lieux = L;
+    this.lieux = L; this.et = [];
     for (const l of L) {
       const [dx, dy, c] = PLACES[l.id] || [0, -22, GRAND.has(l.id) ? 'grand' : ''], u = (l.a[0]-P.x0)/(P.x1-P.x0), v = (l.a[2]-P.z0)/(P.z1-P.z0);
       if (u < 0 || u > 1 || v < 0 || v > 1) continue;
       const e = el('div', 'cet '+c); e.style.left = u*100+'%'; e.style.top = v*100+'%';
       if (!c.includes('grand')) { const s = document.createElementNS(NS, 'svg'), ln = document.createElementNS(NS, 'line'); ln.setAttribute('x2', dx*.82); ln.setAttribute('y2', dy*.82); s.append(ln); e.append(s, el('i')); }
-      const b = el('button', '', l.nom); b.type = 'button'; b.style.left = dx+'px'; b.style.top = dy+'px'; b.onclick = ev => { if (this.dep > 5) { ev.preventDefault(); return; } this.va(l); }; e.append(b); this.toile.append(e);
+      const b = el('button', '', l.nom); b.type = 'button'; b.style.left = dx+'px'; b.style.top = dy+'px'; this.et.push({ e, b, ln: e.querySelector('line'), dx, dy, u, v, grand: c.includes('grand') }); b.onclick = ev => { if (this.dep > 5) { ev.preventDefault(); return; } this.va(l); }; e.append(b); this.toile.append(e);
     }
   }
   decor() {          // compass rose and scale (100 m), drawn in the plan: they follow the zoom
@@ -92,12 +94,30 @@ export class Carte {
     if (mob) { pw = vw; ph = vh; p = 12; } else { p = Math.round(Math.min(vw, vh)*.05)+6; const mh = Math.min(vh*.94-2*p, (vw*.96-2*p)/AR); ph = mh+2*p; pw = mh*AR+2*p; }
     pc.width = pw+'px'; pc.height = ph+'px'; pc.borderRadius = mob ? '0' : ''; Object.assign(vu, { left: p+'px', top: p+'px', width: pw-2*p+'px', height: ph-2*p+'px' });
     this.vw = pw-2*p; this.vh = ph-2*p; const tw = this.tw = Math.min(this.vw, this.vh*AR), th = this.th = tw/AR; Object.assign(this.toile.style, { width: tw+'px', height: th+'px' });
-    if (init) { this.s = mob ? Math.min(1.7, Math.max(1, this.vh/th)) : 1; this.centre(.5, .55); } else this.cadre(); this.pose();
+    if (init) { this.s = mob ? Math.min(1.7, Math.max(1, this.vh/th)) : 1; this.centre(.5, .55); } else this.cadre(); this.pose(); if (document.fonts?.ready) document.fonts.ready.then(() => this.evite());
     const k = Math.min(2, devicePixelRatio || 1); if (this.cv.width !== Math.round(tw*k)) { this.cv.width = Math.round(tw*k); this.cv.height = Math.round(th*k); }
   }
   centre(u, v) { this.x = this.vw/2-u*this.tw*this.s; this.y = this.vh/2-v*this.th*this.s; this.cadre(); }
   cadre() { const a = this.tw*this.s, b = this.th*this.s; this.x = a <= this.vw ? (this.vw-a)/2 : Math.min(0, Math.max(this.vw-a, this.x)); this.y = b <= this.vh ? (this.vh-b)/2 : Math.min(0, Math.max(this.vh-b, this.y)); }
-  pose() { const t = this.toile.style; t.transform = `translate(${this.x}px,${this.y}px) scale(${this.s})`; t.setProperty('--z', this.s); }
+  pose() { const t = this.toile.style; t.transform = `translate(${this.x}px,${this.y}px) scale(${this.s})`; t.setProperty('--z', this.s); this.evite(); }
+  // labels: constant size on screen, so they overlap when the plan is small. Greedy pass: the large ones first (fixed), then each label keeps its place
+  // of origin if it is free, otherwise takes the nearest free place around its point (the leader line follows). Redone at each zoom or move, at most once per frame.
+  evite() {
+    if (!this.et || this.ev) return; this.ev = requestAnimationFrame(() => {
+      this.ev = 0; if (!this.ouverte) return; const T = this.toile, k = this.s, X = this.x, Y = this.y, W = this.tw, H = this.th, vw = this.vw, vh = this.vh, pris = [], pad = 4;
+      const libre = (x, y, w, h) => x-w/2 > -2 && x+w/2 < vw+2 && y-h/2 > -2 && y+h/2 < vh+2 && pris.every(q => Math.abs(q[0]-x) > (q[2]+w)/2+pad || Math.abs(q[1]-y) > (q[3]+h)/2+pad);
+      const ordre = [...this.et].sort((a, b) => b.grand - a.grand);
+      for (const t of ordre) {
+        const ax = X+t.u*W*k, ay = Y+t.v*H*k, w = t.b.offsetWidth || 80, h = t.b.offsetHeight || 20; let dx = t.dx, dy = t.dy;
+        if (!t.grand && !libre(ax+dx, ay+dy, w, h)) {
+          let meilleur = null; for (const r of [1, 1.5, 2, 2.6, 3.3]) { for (let a = 0; a < 12; a++) { const an = (a*30+ (t.dy < 0 ? 270 : 90) - 90)*Math.PI/180, x = Math.cos(an)*(w/2+10)*r, y = Math.sin(an)*(h+8)*r; if (libre(ax+x, ay+y, w, h)) { meilleur = [x, y]; break; } } if (meilleur) break; }
+          if (meilleur) [dx, dy] = meilleur;
+        }
+        t.b.style.left = dx+'px'; t.b.style.top = dy+'px'; if (t.ln) { const f = dx === t.dx && dy === t.dy ? .82 : .9; t.ln.setAttribute('x2', dx*f); t.ln.setAttribute('y2', dy*f); }
+        pris.push([ax+dx, ay+dy, w, h]);
+      }
+    });
+  }
   zoom(f, cx, cy) { const s = Math.min(MAXZ, Math.max(1, this.s*f)), r = s/this.s; this.x = cx-(cx-this.x)*r; this.y = cy-(cy-this.y)*r; this.s = s; this.cadre(); this.pose(); }
   // ---------- gestes : glisser, molette, pincer ----------
   ecoute() {

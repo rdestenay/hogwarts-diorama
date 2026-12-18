@@ -1,10 +1,10 @@
 // Owl flight: free space, steering, sliding along obstacles, following camera. No three.js and no page, so it can be tried on its own (essais/). Lengths in meters (293 = 1 castle unit), angles in radians; lacet 0 = toward +z.
-export const K = 293, LAC = -.453*K, RAYON = 1.05, CENTRE = [150, -115], BORD = 900, FOND = 140, PLAFOND = 105;
+export const K = 293, LAC = -.453*K, RAYON = .8, CENTRE = [150, -115], BORD = 900, FOND = 140, PLAFOND = 105;
 const va = (x, a, b) => x < a ? a : x > b ? b : x, vers = (a, b, v, dt) => a+(b-a)*(1-Math.exp(-v*dt)), ang = a => Math.atan2(Math.sin(a), Math.cos(a)), liss = x => (x = va(x, 0, 1), x*x*(3-2*x));
 export class Espace {
   // z: decompressed obstacles.bin (grille.py)
   constructor(z) {
-    const v = new DataView(z.buffer, z.byteOffset, z.byteLength), t = v.getUint32(0, true); let s = ''; for (let i = 0; i < t; i++) s += String.fromCharCode(z[4+i]); const J = this.info = JSON.parse(s); this.o = J.o; this.n = J.n; this.cran = J.cran; const [bx, by, bz] = this.b = J.n.map(x => x >> 3), nb = bx*by*bz, T = this.T = new Int32Array(nb).fill(-1), q = 4+t, d = q+((nb+7) >> 3), m = J.blocs, D = this.V = new Uint8Array(m*512); let k = 0;
+    const v = new DataView(z.buffer, z.byteOffset, z.byteLength), t = v.getUint32(0, true); let s = ''; for (let i = 0; i < t; i++) s += String.fromCharCode(z[4+i]); const J = this.info = JSON.parse(s); this.o = J.o; this.n = J.n; this.cran = J.cran; this.res = J.res || 1; this.ir = 1/this.res; const [bx, by, bz] = this.b = J.n.map(x => x >> 3), nb = bx*by*bz, T = this.T = new Int32Array(nb).fill(-1), q = 4+t, d = q+((nb+7) >> 3), m = J.blocs, D = this.V = new Uint8Array(m*512); let k = 0;
     for (let i = 0; i < nb; i++) if (z[q+(i >> 3)] >> (i & 7) & 1) T[i] = 512*k++;
     for (let a = 0; a < m; a++) { let p = 0; for (let i = 0; i < 512; i += 8) { p = 0; for (let j = 0; j < 8; j += 2) { const o = z[d+((i+j) >> 1)*m+a]; D[512*a+i+j] = p = j ? (p+(o & 15)) & 15 : o & 15; D[512*a+i+j+1] = p = (p+(o >> 4)) & 15; } } }
     this.W = 2*(BORD+40); this.x0 = CENTRE[0]-this.W/2; this.z0 = CENTRE[1]-this.W/2; this.H = null; this.g = [0, 0, 0];
@@ -20,7 +20,7 @@ export class Espace {
   }
   // distance to the castle, interpolated between grid points; 3.75 m means "or more"
   D(x, y, z) {
-    const { o, n, b, T, V } = this; x -= o[0]; y -= o[1]; z -= o[2]; if (x < 0 || y < 0 || z < 0 || x >= n[0]-1 || y >= n[1]-1 || z >= n[2]-1) return 3.75; const i = x | 0, j = y | 0, k = z | 0, u = x-i, v = y-j, w = z-k, I = i >> 3, J = j >> 3, L = k >> 3;
+    const { o, n, b, T, V, ir } = this; x = (x-o[0])*ir; y = (y-o[1])*ir; z = (z-o[2])*ir; if (x < 0 || y < 0 || z < 0 || x >= n[0]-1 || y >= n[1]-1 || z >= n[2]-1) return 3.75; const i = x | 0, j = y | 0, k = z | 0, u = x-i, v = y-j, w = z-k, I = i >> 3, J = j >> 3, L = k >> 3;
     if ((i & 7) < 7 && (j & 7) < 7 && (k & 7) < 7) { const t = T[(I*b[1]+J)*b[2]+L]; if (t < 0) return 3.75; const q = t+((i & 7) << 6 | (j & 7) << 3 | k & 7), e = 1-w; return this.cran*((1-u)*((1-v)*(V[q]*e+V[q+1]*w)+v*(V[q+8]*e+V[q+9]*w))+u*((1-v)*(V[q+64]*e+V[q+65]*w)+v*(V[q+72]*e+V[q+73]*w))); }
     let s = 0; for (let c = 0; c < 8; c++) { const A = i+(c >> 2), B = j+(c >> 1 & 1), C = k+(c & 1), t = T[((A >> 3)*b[1]+(B >> 3))*b[2]+(C >> 3)]; s += (c & 4 ? u : 1-u)*(c & 2 ? v : 1-v)*(c & 1 ? w : 1-w)*(t < 0 ? 15 : V[t+((A & 7) << 6 | (B & 7) << 3 | C & 7)]); } return s*this.cran;
   }

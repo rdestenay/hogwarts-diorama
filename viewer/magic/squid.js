@@ -1,71 +1,64 @@
-// The giant squid of the lake, always there, at rest: the head and mantle stay above the surface permanently, the eyes above the water, three raised arms and two lying arms sway very slowly. Two draw calls: "calamar" (arms, head, opaque) and "calamar_eau" (dark mass, rings, reflections).
-// Everything is computed in the shaders from the time; nothing is drawn outside the frame.
-import { THREE, M, Y_LAC, U } from '../common.js';
-import { V, f1, al, en, matiere } from './tools.js';
+// The giant squid of the lake, in diorama style: faceted cone mantle, two simple eyes, 8 arms and 2 tentacles in faceted segments that sway gently.
+// One color per face, flat lighting per face, no texture or reflection. A single "calamar" drawing; "calamarEau" remains declared but draws nothing (the lake is flat and uniform).
+import { THREE, M, Y_LAC } from '../common.js';
+import { V, f1, al, matiere } from './tools.js';
 import * as TER from '../terrain.js';
-const GEL = TER.uGel ?? { value: 0 };          // lake frozen in winter (terrain.js): the squid sinks while the water freezes, and is no longer drawn in winter
-const LT = 16, NA = 30, NC = 8, NB = 5;          // length out of the water (m), rings and sides of a tentacle
-// position of a point of a tentacle: the direction is integrated along the curve. i: index, u: 0 base, 1 tip
+const GEL = TER.uGel ?? { value: 0 };
+const LT = 16, NR = 16, NC = 7;
 const COURBE = `uniform float uK,uFace,uGel;uniform vec3 uO;
 const float LT=${LT}.;
-vec2 base(float i){return (i<.5?vec2(-4.7,1.2):i<1.5?vec2(5.3,.7):i<2.5?vec2(3.5,-3.3):i<3.5?vec2(-7.8,-1.8):vec2(-2.9,-3.4));}
-// au repos : chaque bras garde sa hauteur et respire ; deux sont couchés sur l'eau ; périodes de 14 à 30 s, jamais ensemble
-float leve(float i){return .70+.20*ha(i*1.9+3.)+.045*sin(uMT*.27+i*1.7);}
-float claque(float i){return i>1.5&&i<2.5||i>3.5?.93+.05*sin(uMT*.23+i):0.;}
-float monte(){return .12*sin(uMT*.33)+.05*sin(uMT*.71+1.)-11.*smoothstep(0.,.9,uGel);}          // il s'enfonce quand le lac gèle          // quelque chose de lourd qui flotte, en mètres
-void tentacule(float i,float u,out vec3 p,out vec3 T,out vec3 N){float t=uMT,e=leve(i),h1=ha(i*3.7+1.),h3=ha(i*5.1+2.),w=t*.17+i*2.3,cl=claque(i);vec2 b=base(i);float a0=atan(b.y,b.x)+(h1-.5)*1.5,L=LT*(.64+.36*h3);p=vec3(b.x,-1.1-(1.-e)*L*.86,b.y);float ds=u/14.;T=vec3(0.,1.,0.);N=vec3(1.,0.,0.);float en=.5+.5*sin(w*.75+i*1.3);
+const vec2 BA[10]=vec2[10](vec2(-1.6,-2.),vec2(2.,-2.4),vec2(-4.7,1.2),vec2(3.5,-3.3),vec2(5.3,.7),vec2(-2.9,-3.4),vec2(-7.8,-1.8),vec2(7.2,-1.8),vec2(-1.2,3.4),vec2(2.2,3.8));
+vec2 base(float i){return BA[int(i+.5)];}
+float tent(float i){return i<1.5?1.:0.;}
+float leve(float i){return mix(.70+.20*ha(i*1.9+3.),.86,tent(i))+.045*sin(uMT*.27+i*1.7);}
+float claque(float i){return (i>2.5&&i<3.5||i>4.5&&i<5.5||i>6.5&&i<7.5)?.93+.05*sin(uMT*.23+i):0.;}
+float monte(){return .12*sin(uMT*.33)+.05*sin(uMT*.71+1.)-11.*smoothstep(0.,.9,uGel);}
+void tentacule(float i,float u,out vec3 p,out vec3 T,out vec3 N){float t=uMT,e=leve(i),h1=ha(i*3.7+1.),h3=ha(i*5.1+2.),w=t*.17+i*2.3,cl=claque(i);vec2 b=base(i);float a0=atan(b.y,b.x)+(h1-.5)*1.5,L=LT*mix(.64+.36*h3,1.1,tent(i));p=vec3(b.x,-1.1-(1.-e)*L*.86,b.y);float ds=u/14.;T=vec3(0.,1.,0.);N=vec3(1.,0.,0.);float en=.5+.5*sin(w*.75+i*1.3);
  for(int k=0;k<14;k++){float q=(float(k)+.5)*ds,az=a0+(.55*sin(w-q*2.4)+.28*sin(w*1.7+q*4.))*q*1.7;
-  float th=1.52-(.25+.55*h3)*q+.24*sin(w*1.25-q*3.6)*q-(1.1+5.4*en*(.35+.65*h1))*pow(q,2.7);          // il s'enroule par la pointe et se déroule
+  float th=1.52-(.25+.55*h3)*q+.24*sin(w*1.25-q*3.6)*q-(1.1+5.4*en*(.35+.65*h1))*pow(q,2.7);
   th=mix(th,1.35*(1.-smoothstep(0.,.30,q))-.06+.10*sin(q*9.+w*2.)*q,cl);th-=(1.-e)*2.4*q;float c=cos(th),s=sin(th);vec3 h=vec3(cos(az),0.,sin(az));T=h*c+vec3(0.,s,0.);N=normalize(-h*s+vec3(0.,c,0.));p+=T*ds*L;}
  p.y=mix(p.y,max(p.y,-.22),cl*e);}
-float rayon(float i,float u){float g=.80+.30*ha(i*2.9+4.);return g*(.95*pow(max(0.,1.-u),1.18)+.018)*(1.+.13*sin(u*13.+i*4.)+.08*sin(u*29.+i*9.)+.35*exp(-u*9.));}          // épaisseur irrégulière, pointe effilée
-vec3 versMonde(vec3 p){float c=cos(uFace),s=sin(uFace);return uO+vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)*uK*M;}vec3 tourneM(vec3 p){float c=cos(uFace),s=sin(uFace);return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);}`;
-const PEAU = `vec3 peau(vec3 q,float dessous){float b=bruit(q*.9)*.6+bruit(q*2.7)*.4,v=1.-abs(bruit(q*1.7+4.)*2.-1.);vec3 c=mix(vec3(.0075,.0052,.0075),vec3(.040,.023,.031),smoothstep(.30,.78,b));c=mix(c,c*1.35,smoothstep(.80,1.,v)*.5);c*=.75+.5*bruit(q*9.);return mix(c,vec3(.085,.062,.062),dessous);}`;          // almost black, purple-brown, marbled
+float rayon(float i,float u){float g=.80+.30*ha(i*2.9+4.);float bras=g*(.95*pow(max(0.,1.-u),1.18)+.03);float t=.30*(1.-.5*u)+.34*smoothstep(.55,.75,u)*(1.-smoothstep(.93,1.,u));t*=1.-smoothstep(.96,1.,u);return mix(bras,t,tent(i));}
+vec3 versMonde(vec3 p){float c=cos(uFace),s=sin(uFace);return uO+vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)*uK*M;}`;
 export class Calamar {
   constructor(magie) {
-    this.m = magie; this.u = { uGel: GEL, uK: f1(1), uFace: f1(0), uO: f1(V(0, Y_LAC, 0)), uN: f1(6) }; this.geo(); const c = V(0, 0, 0); magie.pose('calamar', this.o, c, 3, 5, 30, 14); magie.pose('calamarEau', this.oe, c, 3, 5, 30, 40);
+    this.m = magie; this.u = { uGel: GEL, uK: f1(1), uFace: f1(0), uO: f1(V(0, Y_LAC, 0)), uN: f1(10) }; this.geo(); const c = V(0, 0, 0); magie.pose('calamar', this.o, c, 3, 5, 30, 14); magie.pose('calamarEau', this.oe, c, 3, 5, 30, 40);
   }
-  geo() {          // aK = (sorte, numéro, 0); sorte 0 tentacle (position = angle, u), 1 mantle, 2 lantern | water: 3 surface, 4 reflection, 5 drop, 6 halo
-    const P = [], K = [], I = [], s = (p, k) => { P.push(...p); K.push(...k); return P.length/3-1; }, grille = (n, m, f, boucle) => { const b = P.length/3; for (let a = 0; a <= n; a++) for (let i = 0; i < m; i++) f(a/n, i/(boucle ? m : m-1)); for (let a = 0; a < n; a++) for (let i = 0; i+(boucle ? 0 : 1) < m; i++) { const j = (i+1)%m, A = b+a*m; I.push(A+i, A+m+i, A+j, A+j, A+m+i, A+m+j); } }, fin = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(K), 3)); g.setIndex(I.slice()); P.length = K.length = I.length = 0; return g; };
-    for (let i = 0; i < NB; i++) grille(NA, NC, (a, b) => s([b*6.28318, a, 0], [0, i, 0]), true); this.nT = NA*NC*6; const PR = [[-2.6, 1.7], [-1.2, 1.95], [-.2, 1.95], [.5, 2.02], [1.05, 2.0], [1.6, 1.78], [2.05, 1.62], [2.5, 1.86], [3.3, 2.12], [4.4, 2.08], [5.6, 1.70], [6.6, 1.16], [7.3, .66], [7.75, .26], [7.9, .02]], prof = a => { const u = a*(PR.length-1), i = Math.min(PR.length-2, Math.floor(u)), f = u-i, A = PR[Math.max(0, i-1)], B = PR[i], C = PR[i+1], E = PR[Math.min(PR.length-1, i+2)]; return [0, 1].map(k => .5*(2*B[k]+(C[k]-A[k])*f+(2*A[k]-5*B[k]+4*C[k]-E[k])*f*f+(3*B[k]-A[k]-3*C[k]+E[k])*f*f*f)); };
-    grille(32, 28, (a, b) => { const [y, q] = prof(a), [y0, q0] = prof(Math.max(0, a-.01)), [y1, q1] = prof(Math.min(1, a+.01)); s([b*6.28318, y, q], [1, (q1-q0)/Math.max(.01, y1-y0), 0]); }, true);          // cloak raised, collar, head
-    for (const c of [-1, 1]) for (const d of [-1, 1]) grille(6, 5, (a, b) => { const y = 4.7+2.9*a, l = 1.75*Math.sin(Math.PI*Math.min(1, a*.96+.04)**.8)*b; s([c*(prof(.72+.2*a)[1]*.55+l), y-.5*b*b, .10*d*(1-b)], [2, d, b]); });          // nageoires
-    const g = fin(); grille(15, 30, (a, b) => s([a**1.25, b*6.28318, 0], [3, 0, 0]), true); this.eau0 = I.length; for (let i = 0; i < NB; i++) grille(18, 5, (a, b) => s([b*6.28318, a, 0], [4, i, 0]), true); const ge = fin();
-    this.o = new THREE.Mesh(g, matiere(COURBE + `uniform float uN;attribute vec3 aK;varying vec3 vN3,vR,vQ,vD;varying vec4 vK;void main(){vec3 p,T,N,n;vK=vec4(aK.x,position.x,position.y,aK.y);vQ=vec3(0.);vD=vec3(0.);
- if(aK.x<.5){tentacule(aK.y,position.y,p,T,N);p.y-=11.*smoothstep(0.,.9,uGel);vec3 B=cross(T,N);float r=rayon(aK.y,position.y),a=position.x,tw=a+.22*sin(uMT*.31+aK.y*2.+position.y*4.5);n=N*cos(tw)+B*sin(tw);p+=n*r;vQ=vec3(cos(a)*.8,position.y*LT*.9,sin(a)*.8+aK.y*7.);if(aK.y>uN-.5)p=vec3(0.,-60.,0.);}
- else{float m=monte();if(aK.x<1.5){float w=position.x,y=position.y,c=cos(w),s_=sin(w),r=position.z*(1.+.016*sin(uMT*.43+y*.5)*smoothstep(1.8,3.5,y));vD=vec3(atan(s_,c)*r,y,c);float ox=abs(vD.x)-1.42,oy=y-1.0;r+=.30*exp(-(ox*ox+oy*oy)/.42)*step(0.,c);p=vec3(s_*r,y,-c*r);n=normalize(vec3(s_,-aK.y,-c));vQ=vec3(s_*2.,y,c*2.)*.8+30.;}
-  else{p=position;p.z+=.16*aK.z*sin(uMT*.5+p.y*1.3+sign(p.x));n=normalize(vec3(.15*sign(p.x),.1,-aK.y));n.z=abs(n.z)*-aK.y;vD=vec3(9.,p.y,-1.);vQ=p*.8+50.;}
-  float h=max(0.,p.y);p.z+=.035*h*h;p.x+=.05*h*sin(uMT*.21)+.10*sin(h*.5);p.y+=m;p.z+=.8;}          // il penche un peu en arrière, et balance à peine
- vN3=tourneM(n);vec3 W=versMonde(p);vR=W-cameraPosition;gl_Position=W.y<YL-.03?vec4(0.,0.,2.,1.):ecran(W);}`,
-      PEAU + `uniform float uMT;varying vec3 vN3,vR,vQ,vD;varying vec4 vK;void main(){vec3 n=normalize(vN3),v=normalize(vR);if(vK.x>1.5&&dot(n,v)>0.)n=-n;vec3 c;float W_=vK.z,dos=smoothstep(.06,.30,dot(n,v));
- float oeil=0.;if(vK.x<.5){float a=vK.y,de=smoothstep(.25,.85,-cos(a));c=peau(vQ,de*.9);float L=-log(1.06-W_)*19.,dx=(abs(a-3.14159)-.30)*2.1,dy=(fract(L)-.5),d=length(vec2(dx,dy));float net=clamp(1.4-fwidth(L)*2.2,0.,1.)*step(.08,W_)*step(W_,.97);if(abs(a-3.14159)<.62){float k=smoothstep(.36,.29,d);c=mix(c,vec3(.098,.074,.072)*(.6+.5*h2(vec2(floor(L),a>3.14159?1.:0.))),k*net);c=mix(c,vec3(.018,.011,.013),smoothstep(.20,.12,d)*net);n=normalize(n+vec3(0.,dy,0.)*k*net*.8);}}
- else{c=peau(vQ,0.)*mix(1.25,.8,smoothstep(1.,7.,vD.y));c=mix(c,c*1.7,smoothstep(.55,.95,bruit(vec3(vD.x*1.1,vD.y*.55,3.)))*.5);c*=1.-.45*exp(-pow((vD.y-2.05)/.16,2.));
-  if(vD.z>0.){vec2 q=vec2(abs(vD.x)-1.42,vD.y-1.0);float d=length(q),pa=smoothstep(.86,.66,d);float bat=smoothstep(.985,.999,sin(uMT*.37+1.))+.22+.10*sin(uMT*.23),pau=smoothstep(-.03,.03,.60-q.y-1.25*bat);c=mix(c,vec3(.014,.010,.012),pa);float ir=smoothstep(.60,.55,d)*pau;vec3 ic=mix(vec3(.125,.078,.028),vec3(.040,.025,.013),smoothstep(.15,.56,d))*(.65+.7*bruit(vec3(atan(q.y,q.x)*4.,d*5.,1.)));ic=mix(ic,vec3(.002),smoothstep(.05,.0,abs(q.y+.04*cos(q.x*7.))-.12)*step(abs(q.x),.42));c=mix(mix(c,peau(vQ+9.,.3),smoothstep(.62,.57,d)*(1.-pau)),ic,ir);oeil=ir;}}          // paupières lourdes, un clignement de temps en temps
- vec3 L=mix(uAmbBas,uAmbHaut,n.y*.5+.5)+uDirect*(max(dot(n,uAstre),0.)+.10*max(.4+dot(n,uAstre),0.));vec3 o=c*L*.8;
- // peau mouillée : reflets nets et brisés du ciel et de l'astre ; la nuit, c'est la lune seule qui le dessine
- float nv=max(dot(-v,n),0.),b1=bruit(vQ*3.1),b2=bruit(vQ*8.3+5.),b3=bruit(vQ*3.1+19.);vec3 nb=normalize(n+(vec3(b1,b2,b3)-.5)*mix(.42,.05,oeil)),H=normalize(uAstre-v);float F=mix(.035,.06,oeil)+.96*pow(1.-max(dot(-v,nb),0.),5.),sp=max(dot(nb,H),0.);
- o+=cielBas(normalize(reflect(v,nb)+vec3(0.,.10,0.)))*F*mix(.16,.50,uNuit);o+=uDirect*(pow(sp,60.)*mix(.045,.9,uNuit)+pow(sp,14.)*mix(.022,.13,uNuit))*(1.-.8*uCouvert);o+=oeil*smoothstep(.10,.05,length(vec2(abs(vD.x)-1.52,vD.y-1.13)))*(uAmbHaut*.9+uDirect*.5);o+=uHorizon*.10*pow(1.-nv,3.)*uNuit*(.5+.5*n.y);o*=(1.-.93*dos)*mix(1.,.45,smoothstep(1.,2.4,length(vR)));
+  geo() {
+    const P = [], K = [], C = [], col = h => new THREE.Color(h), jit = (c, d) => { const h = {}; c.getHSL(h); return new THREE.Color().setHSL(h.h+(al()-.5)*.02, h.s, Math.min(.9, Math.max(.04, h.l*(1+(al()-.5)*2*d)))); };
+    const tri = (a, b, c, k, kc) => { for (let j = 0; j < 3; j++) { P.push(...[a, b, c][j]); K.push(...(Array.isArray(k[0]) ? k[j] : k)); C.push(kc.r, kc.g, kc.b); } };
+    const BRAS = col('#58414a'), VENTRE = col('#7e6468'), PTE = col('#745a5e'), MAN = col('#5c4460'), MANH = col('#413555'), TETE = col('#4c3a52'), AIL = col('#6c5068');
+    for (let i = 0; i < 10; i++) for (let r = 0; r < NR; r++) for (let k = 0; k < NC; k++) {
+      const u0 = r/NR, u1 = (r+1)/NR, a0 = k/NC*6.28318, a1 = (k+1)/NC*6.28318, dessous = k === 3, bout = i < 2 && u0 > .6;
+      let c = bout ? jit(PTE, .05) : dessous ? jit(VENTRE, .05) : jit(BRAS.clone().lerp(MAN, .25*al()), .07); if (u0 > .78 && i > 1) c.lerp(PTE, .3);
+      tri([a0, u0, 0], [a1, u0, 0], [a1, u1, 0], [0, i, 0], c); tri([a0, u0, 0], [a1, u1, 0], [a0, u1, 0], [0, i, 0], c);
+    }
+    const PR = [[-1.2, 1.7], [0, 1.95], [.9, 2.05], [1.8, 2.05], [2.6, 2.0], [3.5, 1.9], [4.4, 1.8], [5.2, 1.58], [6.0, 1.3], [6.65, 1.0], [7.2, .65], [7.65, .3], [7.95, 0]], NS = 14, rayonA = y => { for (let j = 0; j < PR.length-1; j++) if (y <= PR[j+1][0]) return PR[j][1]+(PR[j+1][1]-PR[j][1])*(y-PR[j][0])/(PR[j+1][0]-PR[j][0]); return 0; };
+    const R = PR.map(([y, r], j) => [...Array(NS)].map((_, k) => { const a = (k+.5*(j%2))/NS*6.28318+.1*(j > 3 ? al()-.5 : 0); return [Math.sin(a)*r*(1+(j && j < PR.length-1 ? (al()-.5)*.06 : 0)), y, -Math.cos(a)*r]; }));
+    for (let j = 0; j+1 < PR.length; j++) for (let k = 0; k < NS; k++) { const l = (k+1)%NS, t = PR[j][0]/8, c = jit(TETE.clone().lerp(MAN, Math.min(1, Math.max(0, (PR[j][0]-.5)/2))).lerp(MANH, Math.min(1, Math.max(0, t-.35))), .06); if (al() < .2) c.multiplyScalar(.86); tri(R[j][k], R[j][l], R[j+1][l], [1, 0, 0], c); if (j+2 < PR.length) tri(R[j][k], R[j+1][l], R[j+1][k], [1, 0, 0], jit(c, .03)); }
+    for (const s of [-1, 1]) { const ys = [4.5, 5.4, 6.3, 7.2], Ro = ys.map(y => [s*rayonA(y)*.97, y, 0]), A = [[s*(rayonA(5.2)+1.2), 5.2, 0], [s*(rayonA(6.2)+2.1), 6.2, 0], [s*(rayonA(7)+1.0), 7.0, 0]], kk = b => [2, s, b], F = (a, b, c) => tri(a, b, c, [kk(a === A[0] || a === A[1] || a === A[2] ? 1 : 0), kk(b === A[0] || b === A[1] || b === A[2] ? 1 : 0), kk(c === A[0] || c === A[1] || c === A[2] ? 1 : 0)], jit(AIL, .06)); F(Ro[0], Ro[1], A[0]); F(Ro[1], A[0], A[1]); F(Ro[1], Ro[2], A[1]); F(Ro[2], A[1], A[2]); F(Ro[2], Ro[3], A[2]); }
+    for (const s of [-1, 1]) { const w = s*.73, rr = 2.12, ce = new THREE.Vector3(Math.sin(w)*rr, 1.05, -Math.cos(w)*rr), dir = new THREE.Vector3(Math.sin(w), .08, -Math.cos(w)).normalize(), ico = (rad, o, cl) => { const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), Q = g.attributes.position; for (let i = 0; i < Q.count; i += 3) { const v = [0, 1, 2].map(j => { const x = new THREE.Vector3(Q.getX(i+j), Q.getY(i+j), Q.getZ(i+j)).multiplyScalar(rad); x.addScaledVector(dir, x.dot(dir) > 0 ? 0 : -x.dot(dir)*.6); return x.add(ce).addScaledVector(dir, o).toArray(); }); tri(v[0], v[1], v[2], [1, 0, 0], jit(cl, .04)); } }; ico(.48, 0, col('#d8b46c')); ico(.27, .30, col('#2a1b2c')); ico(.07, .52, col('#f0e2b8')); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(K), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3));
+    this.o = new THREE.Mesh(g, matiere(COURBE + `uniform float uN;attribute vec3 aK;attribute vec3 color;varying vec3 vR,vC;void main(){vec3 p,T,N;vC=color;
+ if(aK.x<.5){if(aK.y>uN-.5){vR=vec3(0.);gl_Position=vec4(0.,0.,2.,1.);return;}tentacule(aK.y,position.y,p,T,N);p.y-=11.*smoothstep(0.,.9,uGel);vec3 B=cross(T,N);float r=rayon(aK.y,position.y),tw=position.x+.22*sin(uMT*.31+aK.y*2.+position.y*4.5);p+=(N*cos(tw)+B*sin(tw))*r;}
+ else{p=position;if(aK.x<1.5)p.xz*=1.+.016*sin(uMT*.43+p.y*.5)*smoothstep(1.8,3.5,p.y);else p.z+=.16*aK.z*sin(uMT*.5+p.y*1.3+aK.y);
+  float h=max(0.,p.y);p.z+=.035*h*h;p.x+=.05*h*sin(uMT*.21)+.10*sin(h*.5);p.y+=monte();p.z+=.8;}
+ vec3 W=versMonde(p);vR=W-cameraPosition;gl_Position=ecran(W);}`,
+      `const float YL=${Y_LAC.toFixed(4)},MM=${M};varying vec3 vR,vC;void main(){vec3 n=normalize(cross(dFdx(vR),dFdy(vR)));
+ vec3 L=mix(uAmbBas,uAmbHaut,n.y*.5+.5)+uDirect*max(dot(n,uAstre),0.);vec3 o=vC*L*.8;float d=(YL-(cameraPosition.y+vR.y))/MM;if(d>0.)o=mix(o,vec3(.016,.042,.07)*(.4+.6*length(uAmbHaut)),1.-exp(-d*.8));
  gl_FragColor=vec4(cod(brume(o,vR,cameraPosition.y)),1.);}`, { u: this.u, opaque: true, fciel: true }));
-    this.oe = new THREE.Mesh(ge, matiere(COURBE + `uniform float uN;attribute vec3 aK;varying vec4 vK;varying vec3 vW,vP;varying float vA;
-void main(){vec3 c=cameraPosition;vA=1.;vW=vec3(0.);vP=vec3(0.);vK=vec4(aK.x,position.xy,aK.y);
- if(aK.x<3.5){float r=position.x*30.,a=position.y;vec3 p=vec3(cos(a)*r,0.,sin(a)*r);vW=p;p=versMonde(p);vP=p-c;gl_Position=ecran(c+(p-c)*.9988);}
- else{if(aK.y>uN-.5){gl_Position=vec4(0.,0.,2.,1.);return;}vec3 p,T,N;tentacule(aK.y,position.y,p,T,N);vec3 B=cross(T,N);p+=(N*cos(position.x)+B*sin(position.x))*rayon(aK.y,position.y)*1.1;vW=p;p.y=max(p.y,0.);float w=p.y;p.x+=(sin(uMT*.9+w*1.7)*.22+sin(uMT*.6+w*.8)*.16)*min(1.,w*.4);vec3 W=versMonde(p);vP=W-c;W=miroir(W);gl_Position=ecran(c+(W-c)*.9978);}}`,
-      'uniform float uMT,uN;float ha(float x){return fract(sin(x*12.9898)*43758.5453);}' + COURBE.slice(0, COURBE.indexOf('void tentacule')) + `varying vec4 vK;varying vec3 vW,vP;varying float vA;
-void main(){vec3 v=normalize(vP);float t=uMT;vec3 bl=uAmbHaut*.85+uDirect*(.35+.5*max(uAstre.y,0.));
- if(vK.x<3.5){vec2 p=vW.xz;float r=length(p);
-  float F=0.,hx=0.,hz=0.;vec2 G=vec2(0.);float ri=bruit(vec3(p*1.5,uMT*.7))*.6+bruit(vec3(p*3.7,uMT*1.1))*.4;
-  for(int i=0;i<5;i++){if(float(i)>uN-.5)break;vec2 d=p-base(float(i));float l=length(d),e=leve(float(i)),mo=.10,vi=.55;F+=vi*.30*smoothstep(1.3,.2,abs(l-1.2-.15*sin(uMT*.5+float(i))));float k=uMT*.13+float(i)*.31,f=fract(k),ro=1.2+f*7.5;F+=vi*(.30+.70*mo)*.7*smoothstep(.8+1.1*f,.0,abs(l-ro))*(1.-f)*(1.-f)*smoothstep(.30,.62,ri+.10);float q=sin(l*1.1-uMT*1.1)*exp(-l*.15)*vi*(.35+.65*mo);G+=d/max(l,.1)*q*.14;F+=mo*smoothstep(2.6,.4,l)*.4*smoothstep(.25,.6,ri);}
-  vec2 d=p-vec2(0.,.8);float l=length(d);F+=.35*smoothstep(1.2,.1,abs(l-2.3-.12*sin(uMT*.25)))*smoothstep(.2,.6,ri+.1);G+=d/max(l,.1)*sin(l*.9-uMT*.6)*exp(-l*.13)*.16;for(int k=0;k<2;k++){float f=fract(uMT*.035+float(k)/2.);F+=.24*smoothstep(1.1,.0,abs(l-2.4-f*10.))*(1.-f)*smoothstep(0.,.1,f)*smoothstep(.34,.62,ri+.06);}          // petits ronds qui s'éloignent
-  float ve=1.;
-  float bo=smoothstep(30.,14.,r);F=clamp(F,0.,1.)*bo*ve*(.45+.75*smoothstep(.25,.7,ri));vec3 N=normalize(vec3(G.x,1.,G.y));float fr=.02+.98*pow(1.-max(dot(-v,N),0.),5.);float as=clamp(length(G)*7.,0.,.85)*bo*ve;vec3 sk=mix(uAmbHaut*vec3(.018,.045,.05),cielBas(reflect(v,N)*vec3(1.,1.,1.)+vec3(0.,.05,0.)),fr);F=min(F*.34,.34);
-  // masse sombre sous la surface
-  vec2 ma=p-vec2(0.,.6);ma+=vec2(bruit(vec3(p*.22,uMT*.15)),bruit(vec3(p*.22+7.,uMT*.15)))*3.-1.5;float o6=.84+.16*sin(atan(ma.y,ma.x)*6.+uMT*.3),lo=length(ma*vec2(.8,1.15))/(7.5*o6),so=smoothstep(1.15,.25,lo)*.80*smoothstep(.015,.22,-v.y+.03);
-  float ge=smoothstep(0.,.6,uGel);F*=1.-ge;as*=1.-ge;so*=1.-ge;float A=max(as,F)+min(as,F)*(1.-max(as,F));so*=dot(brume(vec3(1.),vP,cameraPosition.y)-brume(vec3(0.),vP,cameraPosition.y),vec3(.333));vec3 co=brume(mix(sk*(1.-.75*so),bl*(1.-.35*so),F/max(A,.001)),vP,cameraPosition.y)*A+uAmbHaut*vec3(.004,.006,.007)*so*(1.-A);float A2=A+so*(1.-A);co/=max(A2,.001);A=A2;
-  gl_FragColor=vec4(cod(co)*A,A);if(A<.004)discard;return;}
- if(vK.x<4.5){if(vW.y<-.05||!gl_FrontFacing)discard;float fr=pow(1.-max(-v.y,0.),4.);float on=bruit(vec3(vW.x*.9,vW.y*2.6-uMT*1.2,uMT*.5+vK.w))*.6+bruit(vec3(vW.x*.5,vW.y*6.-uMT*1.9,uMT*.7+vK.w))*.4;float a=mix(.18,.72,fr)*smoothstep(.26,.50,on+.06)*smoothstep(0.,.55,1.02-vK.z)*(1.-smoothstep(0.,.5,uGel));float ro=cos(vK.y);vec3 c=mix(vec3(.020,.013,.017),vec3(.075,.056,.054),smoothstep(-.2,-.9,ro))*(.75+.5*bruit(vec3(vK.z*22.,vK.y*1.5,vK.w)))*(uAmbHaut*.55+uDirect*.14)+uHorizon*.10*uNuit;gl_FragColor=vec4(cod(brume(c,vP,cameraPosition.y))*a,a);return;}
-}`, { u: this.u, fciel: true }));
+    const PW = [], KW = [], tw = (a, b, c, k) => { for (const v of [a, b, c]) { PW.push(...v); KW.push(...k); } }, NQ = 12;
+    for (let i = 0; i < 10; i++) for (let q = 0; q < 2; q++) for (let k = 0; k < NQ; k++) { const a0 = k/NQ*6.28318, a1 = (k+1)/NQ*6.28318, kk = [0, i, q*.5]; tw([a0, 0, 0], [a1, 0, 0], [a1, 1, 0], kk); tw([a0, 0, 0], [a1, 1, 0], [a0, 1, 0], kk); }
+    for (let k = 0; k < 16; k++) { const a0 = k/16*6.28318, a1 = (k+1)/16*6.28318, kk = [1, 0, 0]; tw([a0, 0, 0], [a1, 0, 0], [a1, 1, 0], kk); tw([a0, 0, 0], [a1, 1, 0], [a0, 1, 0], kk); }
+    for (let i = 0; i < 10; i++) for (let d = 0; d < 3; d++) { const kk = [2, i, d*.37+.11*i], r = .17, T = [[r, 0, 0], [-r*.5, 0, r*.87], [-r*.5, 0, -r*.87], [0, r*1.5, 0]]; for (const [a, b, c] of [[0, 1, 2], [0, 1, 3], [1, 2, 3], [2, 0, 3]]) tw(T[a], T[b], T[c], kk); }
+    const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PW), 3)); ge.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(KW), 3));
+    this.oe = new THREE.Mesh(ge, matiere(COURBE + `uniform float uN;attribute vec3 aK;varying vec3 vP;varying float vA,vS;void main(){vec3 c=cameraPosition,p;vA=0.;vS=aK.x;vP=vec3(0.);float ge=1.-smoothstep(0.,.6,uGel),i=aK.y;
+ if(aK.x<.5){if(i>uN-.5){gl_Position=vec4(0.,0.,2.,1.);return;}float f=fract(uMT*.14+aK.z+ha(i*7.)),r=.5+f*4.2+position.y*(.10+.10*(1.-f));r*=1.+.07*sin(position.x*5.+i);vec2 b=base(i);p=vec3(b.x+cos(position.x)*r,0.,b.y+sin(position.x)*r);vA=.30*pow(1.-f,1.6)*smoothstep(0.,.08,f)*ge;}
+ else if(aK.x<1.5){float r=1.8+position.y*(1.+.35*ha(floor(position.x*2.5)))*(1.+.05*sin(uMT*.6));p=vec3(cos(position.x)*r,0.,sin(position.x)*r+.8);vA=.40*ge*(.35+.65*(1.-position.y));}
+ else{vec3 q,T,N;if(i>uN-.5){gl_Position=vec4(0.,0.,2.,1.);return;}tentacule(i,.88,q,T,N);float f=fract(uMT*.23+aK.z),al=step(1.4,q.y)*step(.03,f);vec3 o=q+vec3(.35*sin(aK.z*20.),0.,.35*cos(aK.z*20.))*f;o.y=q.y-13.*f*f;al*=step(0.,o.y);if(al<.5){gl_Position=vec4(0.,0.,2.,1.);return;}p=o+position*(1.-f*.5);vA=.8*ge;}
+ vec3 W=versMonde(p);vP=W-c;gl_Position=ecran(c+(W-c)*(aK.x<1.5?.9985:1.));}`,
+      `varying vec3 vP;varying float vA,vS;void main(){if(vA<.004)discard;vec3 c=(uAmbHaut*.85+uDirect*(.35+.5*max(uAstre.y,0.)))*(vS<.5?.8:vS<1.5?1.:.9)*vec3(.92,1.,1.06);gl_FragColor=vec4(cod(brume(c,vP,cameraPosition.y))*vA,vA);}`, { u: this.u, fciel: true }));
   }
-  qualite(n) { this.u.uN.value = n ? 5 : 3; }
-  // lieu : [x, z], grandeur et orientation fixes
+  qualite(n) { this.u.uN.value = n ? 10 : 6; }
   place([x, z], k, face) { const u = this.u; u.uO.value.set(x, Y_LAC, z); u.uK.value = k; u.uFace.value = face; for (const n of ['calamar', 'calamarEau']) this.m.e[n].s.set(V(x, Y_LAC, z), .12*k); }
 }

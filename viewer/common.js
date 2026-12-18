@@ -3,9 +3,9 @@ import * as THREE from 'three';
 export { THREE };
 export const M = 1/293, Y_LAC = -.453, CIBLE = new THREE.Vector3(.5, -.15, -.25);
 const c3 = () => ({ value: new THREE.Vector3() }), f = (v = 0) => ({ value: v });
-export const U = { uTemps: f(), uNuit: f(), uNeige: f(), uSaison: { value: new THREE.Vector4(0, 1, 0, 0) }, uFeuilles: f(1), uHorizon: c3(), uZenith: c3(), uAstre: c3(), uSoleil: c3(), uLune: c3(), uLueur: c3(), uBrume: f(.05), uAir: f(+(typeof location === 'undefined' ? 1 : (new URLSearchParams(location.search).get('air') ?? 1))), uVallee: f(0), uCouvert: f(0), uEtoiles: f(0), uCoupe: f(1e9), uAmbHaut: c3(), uAmbBas: c3(), uDirect: c3(),
+export const U = { uTemps: f(), uNuit: f(), uProf: f(), uNoel: f(), uNeige: f(), uSaison: { value: new THREE.Vector4(0, 1, 0, 0) }, uFeuilles: f(1), uHorizon: c3(), uZenith: c3(), uAstre: c3(), uSoleil: c3(), uLune: c3(), uLueur: c3(), uBrume: f(.05), uAir: f(+(typeof location === 'undefined' ? 1 : (new URLSearchParams(location.search).get('air') ?? 1))), uVallee: f(0), uCouvert: f(0), uEtoiles: f(0), uCoupe: f(1e9), uAmbHaut: c3(), uAmbBas: c3(), uDirect: c3(),
   uBr: { value: (() => { const d = new Uint8Array(32768); let g = 9; for (let i = 0; i < d.length; i++) { g = g*16807%2147483647; d[i] = g/2147483647*256; } const t = new THREE.Data3DTexture(d, 32, 32, 32); t.format = THREE.RedFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; return t; })() },          // noise read from a small 3D texture: far cheaper than computing it
-  uLumSol: { value: null }, uLumCadre: { value: new THREE.Vector4(-.7, -1.7, 2.4, 2.7) } };
+  uLumSol: { value: null }, uPl: { value: null }, uPlC: { value: new THREE.Vector4(0, 0, 1, 1) }, uFacet: { value: new URLSearchParams(location.search).get('facette') === '0' ? 0 : 1 }, uLumCadre: { value: new THREE.Vector4(-.7, -1.7, 2.4, 2.7) } };
 // colors are written compressed (c/(1+max)): a very bright sample no longer dominates the MSAA average, so no flickering of the lanterns
 export const COD = `vec3 cod(vec3 c){c=clamp(c,0.,60.);return c/(1.+max(c.r,max(c.g,c.b)));}vec3 dec(vec3 c){return c/max(1.-max(c.r,max(c.g,c.b)),.012);}`;
 export const BRUIT = COD + `
@@ -16,10 +16,10 @@ float h2(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q
 float bruit2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`;
 export const CIEL = `
 // ombres des nuages qui passent (météo) : même vent que le ciel
-uniform vec3 uHorizon,uZenith,uAstre,uSoleil,uLueur,uAmbHaut,uAmbBas,uDirect;uniform float uAir,uBrume,uVallee,uNuit,uNeige,uTemps,uCouvert,uMouille,uOmbreN,uDerive,uPluie,uArc,uNuages;uniform vec4 uSaison,uEclair;
+uniform vec3 uHorizon,uZenith,uAstre,uSoleil,uLueur,uAmbHaut,uAmbBas,uDirect;uniform float uAir,uBrume,uVallee,uNuit,uNoel,uNeige,uTemps,uProf,uCouvert,uMouille,uOmbreN,uDerive,uPluie,uArc,uNuages;uniform vec4 uSaison,uEclair;
 vec3 cielBas(vec3 d){float t=pow(clamp(max(d.y,0.)*1.9,0.,1.),.55);vec3 c=mix(uHorizon,uZenith,t);float s=max(dot(d,uSoleil),0.);return c+uLueur*(.45*pow(s,5.)+.5*pow(s,28.))*(1.-.9*uCouvert);}
 // lointain : rien sur tout le site du château (distance à la caméra ou au château, la plus petite), puis les collines s'éclaircissent et refroidissent vers la couleur du ciel du moment
-vec3 brume(vec3 c,vec3 r,float oy){vec3 w=cameraPosition+r;float dd=min(length(r),length(w.xz-vec2(.5,-.25))),a=min(uBrume,.85)*smoothstep(1.3,8.,dd);vec3 ci=uHorizon*.72+uZenith*.45+uLueur*.08;float air=uAir*(1.-exp(-max(dd-.8,0.)*.42));
+vec3 brume(vec3 c,vec3 r,float oy){vec3 w=cameraPosition+r;float dd=min(length(r),length(w.xz-vec2(.5,-.25))),a=min(uBrume,.85)*smoothstep(1.3,8.,dd);vec3 ci=uHorizon*.72+uZenith*.45+uLueur*.08;float air=uAir*(1.-exp(-max(dd-.8,0.)*.42));c=mix(c,ci*.5,.85*uProf*smoothstep(1.6,4.5,dd));
  c=mix(c,vec3(dot(c,vec3(.3,.55,.15))),.30*air);c=mix(c,ci,.14*air);          // perspective de l'air : le fond perd un peu de couleur et prend la teinte du ciel, jamais le château (distance au château) ni le premier plan
  if(a<=0.)return c;return mix(c,ci,a);}`;
 // hard shadows: five fixed samples, then a tightened edge. Crisp, with no stair-stepping or moving grain. LARGE: slightly more spread out on the terrain, whose walls are almost parallel to the sun.
@@ -40,7 +40,7 @@ export function equipe(mat, cle, o = {}) {
     if (o.normale) q = q.replace('#include <normal_fragment_maps>', (o.garde ? '#include <normal_fragment_maps>\n' : '') + o.normale);
     q = q.replace('#include <emissivemap_fragment>', o.emission || '');
     q = q.replace('#include <opaque_fragment>', NUAGES + (o.sortie || '') + (cle.startsWith('ar_') ? 'outgoingLight*=1.-.14*uMouille;' : MOUILLE) + '\n#include <opaque_fragment>').replace('#include <fog_fragment>', 'gl_FragColor.rgb=cod(brume(clamp(gl_FragColor.rgb,0.,60.),relM,cameraPosition.y));');
-    q = q.replace('#include <shadowmap_pars_fragment>', OMBRE.replaceAll('LARGE', cle.startsWith('te_') ? '1.5' : '.8')); if (cle.startsWith('ch4_')) q = q.replace(/texture\((uAlb|uNrm),vec3\(vUv2,(pm\.[zw])\)\)/g, 'texture($1,vec3(vUv2,$2),.8)');
+    q = q.replace('#include <shadowmap_pars_fragment>', OMBRE.replaceAll('LARGE', cle.startsWith('te_') ? (U.uFacet.value > .5 ? '.6' : '1.5') : cle.startsWith('roc_') ? '.6' : '.8')); if (cle.startsWith('ch4_')) q = q.replace(/texture\((uAlb|uNrm),vec3\(vUv2,(pm\.[zw])\)\)/g, 'texture($1,vec3(vUv2,$2),.8)');
     s.fragmentShader = q;
   };
   mat.customProgramCacheKey = () => cle; return mat;

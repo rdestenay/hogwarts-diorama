@@ -2,8 +2,8 @@
 import { THREE, U, COD, BRUIT, CIEL, CIBLE, va, liss, mel } from './common.js';
 import { Nuages } from './clouds.js';
 const PAL = [ // sun height (°): zenith, horizon, ambient high, ambient low, direct light
- [-16, [.0035,.012,.040], [.012,.038,.098], [.045,.075,.14], [.02,.025,.04], [0,0,0]],
- [-9,  [.008,.024,.075], [.055,.085,.17], [.065,.10,.19], [.03,.032,.048], [0,0,0]],
+ [-16, [.0022,.0072,.021], [.008,.030,.066], [.020,.040,.078], [.010,.013,.022], [0,0,0]],
+ [-9,  [.005,.015,.045], [.034,.064,.118], [.036,.060,.115], [.016,.018,.028], [0,0,0]],
  [-3.5,[.04,.08,.21], [.52,.29,.22], [.19,.22,.37], [.08,.072,.075], [0,0,0]],
  [1,   [.10,.18,.40], [.98,.55,.30], [.36,.37,.56], [.17,.135,.115], [1.5,.55,.18]],
  [8,   [.15,.28,.58], [.95,.72,.50], [.52,.58,.88], [.33,.27,.24], [3.0,1.80,.92]],
@@ -42,7 +42,7 @@ export class Ciel {
       fragmentShader: `varying vec3 vD;uniform float uEtoiles;uniform vec3 uLune;` + BRUIT + CIEL + `
 void main(){vec3 d=normalize(vD);vec3 c=cielBas(d);float y=max(d.y,0.);
  if(uEtoiles>.001&&d.y>-.02){float r=uTemps*.0015;vec3 e=vec3(d.x*cos(r)-d.z*sin(r),d.y,d.x*sin(r)+d.z*cos(r));vec3 q=e*190.,i=floor(q);float h=h3(i+57.);
-  if(h>.985){vec3 o=vec3(h3(i+11.),h3(i+23.),h3(i+37.))*.5+.25;float a=length(q-i-o),m=pow(h3(i+71.),5.);c+=uEtoiles*smoothstep(.02,.16,d.y)*(.25+2.2*m)*smoothstep(.26+.12*m,.0,a)*mix(vec3(.7,.82,1.),vec3(1.,.86,.7),h3(i+91.))*(.8+.2*sin(uTemps*2.+h*900.));}
+  if(h>.991){vec3 o=vec3(h3(i+11.),h3(i+23.),h3(i+37.))*.5+.25;float a=length(q-i-o),m=pow(h3(i+71.),5.);c+=uEtoiles*smoothstep(.02,.16,d.y)*(.25+2.2*m)*smoothstep(.26+.12*m,.0,a)*mix(vec3(.7,.82,1.),vec3(1.,.86,.7),h3(i+91.))*(.8+.2*sin(uTemps*2.+h*900.));}
   float vl=exp(-pow(dot(e,normalize(vec3(.5,.35,.79)))*3.6,2.));c+=uEtoiles*vl*vec3(.011,.014,.022)*(.3+1.4*bruit(e*7.)*bruit(e*19.+3.))*smoothstep(0.,.3,d.y);}
  float ml=dot(d,uLune);if(uEtoiles>.001&&ml>.6){float r=.0135,a=acos(min(ml,1.));vec3 u=normalize(cross(uLune,vec3(0,1,0))),v=cross(u,uLune);vec2 p=vec2(dot(d,u),dot(d,v))/r;float k=smoothstep(1.,.93,length(p));
   float t=.72+.5*(bruit2(p*2.3+4.)-.5)+.25*(bruit2(p*6.)-.5);c=mix(c,vec3(1.25,1.2,1.05)*t*1.5,k*uEtoiles);c+=uEtoiles*vec3(.10,.13,.18)*(exp(-a*26.)+.35*exp(-a*7.))*smoothstep(.6,.85,ml);}
@@ -57,11 +57,11 @@ void main(){vec3 d=normalize(vD);vec3 c=cielBas(d);float y=max(d.y,0.);
     // film = 1: real course of the sun, the one used to tune the film views; 0: composed light
     const film = e.film ?? 0, pl = plateau(e.heure, e.saison); if (e.jour) e = { ...e, heure: versModele(e.heure, e.jour, e.saison) };
     const p = (T) => T.reduce((s, x, i) => s+x*e.saison[i], 0), dec = p(DECL), S0 = direction(e.heure, dec), el = mel(pl[2], Math.asin(S0.y)*180/Math.PI, film), S = vers(pl).lerp(S0, film).normalize(), cv = U.uCouvert.value = va(p(COUV)+(e.couvert ?? 0), 0, 1), jour = liss(-7, 14, el), [ze, ho, ah, ab, di] = teinte(teinte(palette(el), AUBE, e.saison, pl[3]*(1-film)), SOIR, e.saison, pl[4]*(1-film)), gris = (a, b, t) => a.map((x, i) => mel(x, b[i], t));
-    const g = k => k.map(x => x*mel(.03, 1, jour)), nb = cv*cv; let z = gris(ze, g([.60,.69,.77]), nb), h = gris(ho, g([.76,.82,.86]), nb), H = gris(ah, g([1.0,1.09,1.18]), nb*jour), B = gris(ab, g([.55,.585,.63]), nb*jour), D = di.map(x => x*(1-.8*nb)); B = gris(B, [.50,.53,.60], .85*e.neige*jour); { const kd = e.direct ?? 1, ka = e.ambiante ?? 1; D = D.map(x => x*kd); H = H.map(x => x*ka); B = B.map(x => x*ka); }          // weather: e.couvert (added to the season), e.brume, e.direct, e.ambiante (multipliers)
+    const g = k => k.map(x => x*mel(.03, 1, jour)), nb = liss(.15, .95, cv), ton = c => { const m = (c[0]+c[1]+c[2])/3; return c.map(x => mel(1, x/Math.max(m, 1e-4), .4)); }; let z = gris(ze, g([.60,.69,.77]).map((x, i) => x*ton(ze)[i]), nb), h = gris(ho, g([.76,.82,.86]).map((x, i) => x*ton(ho)[i]), nb), H = gris(ah, g([1.0,1.09,1.18]), nb*jour), B = gris(ab, g([.55,.585,.63]), nb*jour), D = di.map(x => x*(1-.88*nb)); B = gris(B, [.50,.53,.60], .85*e.neige*jour); { const kd = e.direct ?? 1, ka = e.ambiante ?? 1; D = D.map(x => x*kd); H = H.map(x => x*ka); B = B.map(x => x*ka); }          // weather: e.couvert (added to the season), e.brume, e.direct, e.ambiante (multipliers)
     const nuit = 1-liss(-7, 5, el), L = direction((e.heure+12.8+9.2)%24, 12); if (L.y < .25) { L.y = .25; L.normalize(); } L.lerp(vers(LUNE), 1-film).normalize(); const lune = liss(-4, -10, el); let A = S;
-    if (el < -3.5) { A = L; D = [.14, .20, .34].map(x => x*lune*(1-.5*nb)); }
+    if (el < -3.5) { A = L; D = [.075, .105, .18].map(x => x*lune*(1-.5*nb)); }
     const v = (u, a) => u.value.set(...a); v(U.uZenith, z); v(U.uHorizon, h); v(U.uAmbHaut, H); v(U.uAmbBas, B); v(U.uDirect, D); U.uSoleil.value.copy(S); U.uLune.value.copy(L); U.uAstre.value.copy(A); const lu = liss(-9, 0, el)*(1-.75*liss(6, 35, el)); v(U.uLueur, [1.15*lu, .52*lu, .20*lu]);
-    U.uNuit.value = nuit; U.uEtoiles.value = liss(-5, -13, el)*(1-.85*nb); U.uNeige.value = e.neige; U.uSaison.value.set(...e.saison); U.uFeuilles.value = va(1-e.saison[3]*1.15, 0, 1); const b = e.brume ?? 1;
+    U.uNuit.value = nuit; U.uProf.value = liss(-5, -13, el); U.uEtoiles.value = liss(-5, -13, el)*(1-.85*nb); U.uNeige.value = e.neige; U.uSaison.value.set(...e.saison); U.uFeuilles.value = va(1-e.saison[3]*1.15, 0, 1); const b = e.brume ?? 1;
     U.uBrume.value = (.42+.06*liss(14, 2, el)-.08*nuit+.35*nb)*b; U.uVallee.value = 0; this.nuages.regle(cv+(U.uNuages?.value ?? 0), nuit);
     this.lum.color.setRGB(...D, THREE.LinearSRGBColorSpace); this.lum.intensity = Math.PI; this.hemi.color.setRGB(...H, THREE.LinearSRGBColorSpace); this.hemi.groundColor.setRGB(...B, THREE.LinearSRGBColorSpace);
     const basse = A.clone(); if (basse.y < .03) { basse.y = .03; basse.normalize(); } this.lum.position.copy(CIBLE).addScaledVector(basse, 3); this.nuit = nuit; this.el = el;

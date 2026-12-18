@@ -1,0 +1,167 @@
+// Faceted terrain (replaces the smoothed ground): tiles with variable step (large facets on the flats), per-face normal, sharp grass/rock boundary (shader of terrain.js),
+// then large instanced rock blocks on all steep walls, outside the built footprint. ?facette=0: old rendering; ?facette=bas: light version.
+import { THREE, equipe, U, Y_LAC } from './common.js';
+import { PATTE } from './art_style.js';
+const Q = new URLSearchParams(location.search), M = 293, journal = t => fetch('/api/journal', { method: 'POST', body: String(t) }).catch(() => {});
+export const FAC = Q.get('facette') !== '0';
+const QUALITE = Q.get('facette') === 'bas' || (Q.get('qualite') ?? (() => { try { return localStorage.getItem('qualite'); } catch { return null; } })()) === 'basse';
+const hash = (a, b = 0, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const alea = graine => { let s = graine*2654435761 >>> 0 || 1; return () => (s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x6D2B79F5 >>> 0, ((s ^ (s >>> 13)) >>> 0) / 4294967296); };
+const liss = (a, b, x) => { x = Math.min(1, Math.max(0, (x-a)/(b-a))); return x*x*(3-2*x); };
+export const ROCFAC = 'mix(P_ROCHE_S,P_ROCHE*1.12,.62)*vec3(.62,.78,1.0)*.85';          // the same cold grey for the rocky ground and the blocks
+function matiere(cle) {
+  return equipe(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, name: 'bloc', side: THREE.DoubleSide }), cle, {
+    vPars: 'attribute vec2 aT;varying vec2 vT;', vCorps: 'vT=aT;\n#ifdef USE_INSTANCING\nvT.y=fract(vT.y+instanceMatrix[3].x*311.+instanceMatrix[3].z*517.);\n#endif',
+    fPars: PATTE + 'varying vec2 vT;uniform sampler2D uLumSol;uniform vec4 uLumCadre;',
+    couleur: `vec3 q=pM*293.;vec3 nF=normalize(cross(dFdx(pM),dFdy(pM)));if(dot(nF,relM)>0.)nF=-nF;float r=vT.y;
+ vec3 ro=${ROCFAC}*(.88+.24*r)*mix(vec3(.92,.95,1.0),vec3(1.03,1.03,1.03),smoothstep(-.1,.9,nF.y));
+ vec3 c=ro;float ru=1.;c=neigeS(c,q,nF,1.,.62,9.,ru);rugosite=ru;diffuseColor.rgb=c;`,
+    sortie: `vec2 ul=(pM.xz-uLumCadre.xy)/uLumCadre.zw;vec3 lS=texture2D(uLumSol,ul).rgb;float mL=max(lS.r,lS.g);lS*=mix(1.,mL*mL/(mL*mL+.5),uNeige);outgoingLight+=diffuseColor.rgb*lS/(1.+mL*(.5+2.2*uNeige))*mix(1.9,1.15,uNeige)*uNuit;` });
+}
+let EMP = null;          // distance to buildings (m), 1.17 m grid (emprise_roc.py)
+const dist = (x, z) => { if (!EMP) return 99; const j = Math.floor((x-EMP.X0)/EMP.PAS), i = Math.floor((z-EMP.Z0)/EMP.PAS); return i < 0 || j < 0 || i >= EMP.n[0] || j >= EMP.n[1] ? 99 : EMP.d[i*EMP.n[1]+j]/10; };
+const MARGE = 1.5;
+let PL = null;          // ground ceiling (plafond_sol.py): maximum height of the drawn ground above a castle ground
+const plAt = (x, z) => { if (!PL) return 99; const j = Math.floor((x-PL.X0)/PL.PAS), i = Math.floor((z-PL.Z0)/PL.PAS); return i < 0 || j < 0 || i >= PL.n[0] || j >= PL.n[1] ? 99 : PL.d[i*PL.n[1]+j]; };
+export async function chargeEmprise() {
+  if (EMP) return; EMP = await fetch('crag_footprint.json').then(r => r.json()); EMP.d = new Uint8Array(await (await fetch('crag_footprint.bin')).arrayBuffer());
+  PL = await fetch('ground_ceiling.json').then(r => r.json()); PL.d = new Float32Array(await (await fetch('ground_ceiling.bin')).arrayBuffer());
+  const t = new THREE.DataTexture(PL.d, PL.n[1], PL.n[0], THREE.RedFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; U.uPl.value = t; U.uPlC.value.set(PL.X0, PL.Z0, PL.n[1]*PL.PAS, PL.n[0]*PL.PAS);
+}
+
+// ---------- tile levels: flat -> 16 cells (9 m), slopes -> 8 (4.7 m), surroundings of buildings, paths, stadium, shore -> 4 (2.3 m) ----------
+const T = 64;
+export function niveauxTuiles(m, A) {
+  const [nz, nx] = m.n, nr = Math.ceil((nz-1)/T), nc = Math.ceil((nx-1)/T), niv = new Uint8Array(nr*nc), P = [1, 2, 4, 8, 16], h = (i, j) => A[Math.min(nz-1, i)*nx+Math.min(nx-1, j)], tol = [0, 0, 0, +(Q.get('tol8') ?? .7)/M, +(Q.get('tol16') ?? .5)/M];
+  const ecart = (I, J, p) => { let e = 0; for (let i = I*T; i < Math.min(nz-1, I*T+T); i += 2) for (let j = J*T; j < Math.min(nx-1, J*T+T); j += 2) { const i0 = Math.floor(i/p)*p, j0 = Math.floor(j/p)*p, v = (i-i0)/p, u = (j-j0)/p, h00 = h(i0, j0), h10 = h(i0+p, j0), h11 = h(i0+p, j0+p), h01 = h(i0, j0+p), c = v >= u ? h00+v*(h10-h00)+u*(h11-h10) : h00+u*(h01-h00)+v*(h11-h01); e = Math.max(e, Math.abs(c-h(i, j))); } return e; };
+  for (let I = 0; I < nr; I++) for (let J = 0; J < nc; J++) { let objet = false, rive = false, dedans = false;
+    for (let i = I*T; i <= Math.min(nz-2, I*T+T); i += 4) for (let j = J*T; j <= Math.min(nx-2, J*T+T); j += 4) { if (h(i, j) < Y_LAC+.004) rive = true; const dd = dist(m.X0+(j+.5)*m.PAS, m.Z0+(i+.5)*m.PAS); if (dd < 8) objet = true; if (dd < .3) dedans = true; }
+    let k = 2; if (objet) { if (dedans && ecart(I, J, 4) > +(Q.get('tolp2') ?? 3)/M) k = 1; } else { k = !rive && ecart(I, J, 16) < tol[4] ? 4 : ecart(I, J, 8) < tol[3] ? 3 : 2; if (rive && k > 3) k = 3; } if (QUALITE && k < 4) k++; niv[I*nc+J] = k; }
+  return { niv, nr, nc };
+}
+// height of the surface actually drawn (coarse mesh): the trees and the camera are placed on it
+export function hauteurGrossiere(m, A, N, fine) {
+  const [nz, nx] = m.n, P = [1, 2, 4, 8, 16], h = (i, j) => { i = Math.min(nz-1, Math.max(0, i)); j = Math.min(nx-1, Math.max(0, j)); return Math.min(A[i*nx+j], plAt(m.X0+(j+.5)*m.PAS, m.Z0+(i+.5)*m.PAS)); };
+  return (x, z) => { const fi = (z-m.Z0)/m.PAS-.5, fj = (x-m.X0)/m.PAS-.5; if (fi < 0 || fj < 0 || fi >= nz-1 || fj >= nx-1) return fine(x, z);
+    const ti = Math.floor(fi/T), tj = Math.floor(fj/T), p = P[N.niv[ti*N.nc+tj]], i0 = Math.floor(fi/p)*p, j0 = Math.floor(fj/p)*p, v = (fi-i0)/p, u = (fj-j0)/p, h00 = h(i0, j0), h10 = h(i0+p, j0), h11 = h(i0+p, j0+p), h01 = h(i0, j0+p);
+    return v >= u ? h00+v*(h10-h00)+u*(h11-h10) : h00+u*(h01-h00)+v*(h11-h01); };
+}
+
+// ---------- kit of medium rocks (at the foot) ----------
+function polyedre(plans) {          // planes: [nx,ny,nz,d]; returns the faces (lists of ordered vertices)
+  const V = [], N = plans.length; const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+  for (let i = 0; i < N; i++) for (let j = i+1; j < N; j++) for (let k = j+1; k < N; k++) { const a = plans[i], b = plans[j], c = plans[k], bc = [b[1]*c[2]-b[2]*c[1], b[2]*c[0]-b[0]*c[2], b[0]*c[1]-b[1]*c[0]], det = a[0]*bc[0]+a[1]*bc[1]+a[2]*bc[2]; if (Math.abs(det) < 1e-6) continue;
+    const ca = [c[1]*a[2]-c[2]*a[1], c[2]*a[0]-c[0]*a[2], c[0]*a[1]-c[1]*a[0]], ab = [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]], p = [(a[3]*bc[0]+b[3]*ca[0]+c[3]*ab[0])/det, (a[3]*bc[1]+b[3]*ca[1]+c[3]*ab[1])/det, (a[3]*bc[2]+b[3]*ca[2]+c[3]*ab[2])/det];
+    if (plans.every(q => q[0]*p[0]+q[1]*p[1]+q[2]*p[2] <= q[3]+1e-5)) V.push(p); }
+  const F = []; for (const q of plans) { let L = V.filter(p => Math.abs(q[0]*p[0]+q[1]*p[1]+q[2]*p[2]-q[3]) < 1e-4); const U_ = []; for (const p of L) if (!U_.some(r => Math.hypot(...sub(r, p)) < 1e-4)) U_.push(p); if (U_.length < 3) continue;
+    const c = [0, 1, 2].map(i => U_.reduce((s, p) => s+p[i], 0)/U_.length), n = q.slice(0, 3), t = Math.abs(n[1]) < .9 ? [0, 1, 0] : [1, 0, 0], u = [n[1]*t[2]-n[2]*t[1], n[2]*t[0]-n[0]*t[2], n[0]*t[1]-n[1]*t[0]], ul = Math.hypot(...u), uu = u.map(x => x/ul), vv = [n[1]*uu[2]-n[2]*uu[1], n[2]*uu[0]-n[0]*uu[2], n[0]*uu[1]-n[1]*uu[0]];
+    const ang = p => { const d = sub(p, c); return Math.atan2(d[0]*vv[0]+d[1]*vv[1]+d[2]*vv[2], d[0]*uu[0]+d[1]*uu[1]+d[2]*uu[2]); }; U_.sort((p, r) => ang(p)-ang(r)); F.push({ n, v: U_ }); }
+  return F;
+}
+function rocher(graine) {
+  const R = alea(graine+11), norm = v => { const l = Math.hypot(...v); return v.map(x => x/l); }, plans = [];
+  const dessus = norm([R()*.5-.25, 1, R()*.5-.25]); plans.push([...dessus, .30+R()*.14]); plans.push([0, -1, 0, .34]);          // un dessus quasi plan, un dessous plan
+  const ns = 5+Math.floor(R()*3), ph = R()*6.28; for (let i = 0; i < ns; i++) { const a = ph+i*6.283/ns+(R()-.5)*.8, el = (R()-.35)*.75, v = norm([Math.cos(a)*Math.cos(el), Math.sin(el), Math.sin(a)*Math.cos(el)]); plans.push([...v, .36+R()*.18]); }          // flancs
+  let F = polyedre(plans);
+  const biseaux = 5+Math.floor(R()*3), P2 = plans.slice();          // small bevels on random edges: a few more small facets
+  for (let k = 0; k < biseaux; k++) { const a = F[Math.floor(R()*F.length)], b = F[Math.floor(R()*F.length)]; if (a === b) continue; const sh = a.v.filter(p => b.v.some(r => Math.hypot(p[0]-r[0], p[1]-r[1], p[2]-r[2]) < 1e-4)); if (sh.length < 2) continue; const m = norm([a.n[0]+b.n[0], a.n[1]+b.n[1], a.n[2]+b.n[2]]), h = Math.max(...sh.map(p => p[0]*m[0]+p[1]*m[1]+p[2]*m[2])); P2.push([...m, h-.035-R()*.04]); }
+  F = polyedre(P2);
+  const T = []; for (const f of F) { const r = R(), v = f.v; for (let i = 1; i < v.length-1; i++) T.push({ p: [v[0], v[i], v[i+1]], n: f.n, r }); }
+  const P = new Float32Array(T.length*9), Nn = new Float32Array(T.length*9), A = new Float32Array(T.length*6);
+  T.forEach((t, f) => { const [a, b, c] = t.p; let o = [a, b, c]; const w = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], z = [c[0]-a[0], c[1]-a[1], c[2]-a[2]], cr = [w[1]*z[2]-w[2]*z[1], w[2]*z[0]-w[0]*z[2], w[0]*z[1]-w[1]*z[0]]; if (cr[0]*t.n[0]+cr[1]*t.n[1]+cr[2]*t.n[2] < 0) o = [a, c, b]; o.forEach((p, k) => { P.set(p, 9*f+3*k); Nn.set(t.n, 9*f+3*k); A.set([2, t.r], 6*f+2*k); }); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('aT', new THREE.BufferAttribute(A, 2)); g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.tri = T.length; return g;
+}
+// ---------- large sculpted blocks: vertical prow, flared base, horizontal fractures, bevels, top in 3 facets ----------
+function gros(graine) {
+  const R = alea(graine*7+3), n3 = v => { const l = Math.hypot(...v); return v.map(x => x/l); }, j = a => (R()-.5)*a, P = [];
+  const dev = .62+R()*.1, ar = .50+R()*.12, pr = .55+R()*.15, prof = .5+R()*.1;          // dev : demi-hauteur ; ar : demi-largeur ; pr : proue ; prof : demi-profondeur
+  P.push([0, -1, 0, dev]);                                                                         // dessous plan
+  P.push([...n3([j(.1), .55, .35]), dev*.78], [...n3([-.55+j(.2), 1, -.15+j(.2)]), dev*.82], [...n3([.55+j(.2), 1, -.15+j(.2)]), dev*.82]);          // dessus : trois facettes
+  P.push([...n3([0, -.12, -1]), prof]);                                                           // dos
+  P.push([...n3([j(.1), 0.0, 1]), prof*.95]);                                                      // face avant verticale (bas)
+  P.push([...n3([j(.2), .75, 1]), prof*.95+.12+R()*.1]);                                           // front face, upper part that recedes: a horizontal fracture
+  for (const s of [-1, 1]) { P.push([...n3([s, -.22, .35+j(.3)]), ar]); P.push([...n3([s, .12, .95+j(.3)]), ar*pr+.12]); }          // flanks flaring downward, cheeks forming the prow
+  let F = polyedre(P), Pb = P.slice();
+  for (let k = 0; k < 9; k++) { const x = F[Math.floor(R()*F.length)], y = F[Math.floor(R()*F.length)]; if (x === y) continue; const sh = x.v.filter(p => y.v.some(r => Math.hypot(p[0]-r[0], p[1]-r[1], p[2]-r[2]) < 1e-4)); if (sh.length < 2) continue; const m = n3([x.n[0]+y.n[0], x.n[1]+y.n[1], x.n[2]+y.n[2]]), h = Math.max(...sh.map(p => p[0]*m[0]+p[1]*m[1]+p[2]*m[2])); Pb.push([...m, h-.05-R()*.05]); }
+  F = polyedre(Pb); const T = []; for (const f of F) { const r = R(), v = f.v; for (let i = 1; i < v.length-1; i++) T.push({ p: [v[0], v[i], v[i+1]], n: f.n, r }); }
+  const Pp = new Float32Array(T.length*9), Nn = new Float32Array(T.length*9), A = new Float32Array(T.length*6);
+  T.forEach((t, f) => { const [a, b, c] = t.p; let o = [a, b, c]; const w = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], z = [c[0]-a[0], c[1]-a[1], c[2]-a[2]], cr = [w[1]*z[2]-w[2]*z[1], w[2]*z[0]-w[0]*z[2], w[0]*z[1]-w[1]*z[0]]; if (cr[0]*t.n[0]+cr[1]*t.n[1]+cr[2]*t.n[2] < 0) o = [a, c, b]; o.forEach((p, k) => { Pp.set(p, 9*f+3*k); Nn.set(t.n, 9*f+3*k); A.set([2, t.r], 6*f+2*k); }); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Pp, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('aT', new THREE.BufferAttribute(A, 2)); g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.tri = T.length; g.userData.h = 2*dev; g.userData.l = 2*ar; g.userData.p = 2*prof; return g;
+}
+
+// ---------- block plan, on the fine terrain, before planting ----------
+let POSES = null, ZN = null;
+function planBlocs(brut, m) {
+  const [x0, z0, x1, z1] = ZN = [m.X0+.03, m.Z0+.03, m.X0+m.n[1]*m.PAS-.03, m.Z0+m.n[0]*m.PAS-.03], e = 1.5/M, pas = 3/M, nx = Math.floor((x1-x0)/pas), nz = Math.floor((z1-z0)/pas), R = alea(5), d6 = 6/M, seuil = +(Q.get('sb') ?? 40);
+  const G = new Array(nx*nz); for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const x = x0+(j+.5)*pas, z = z0+(i+.5)*pas, gx = (brut(x+e, z)-brut(x-e, z))/(2*e), gz = (brut(x, z+e)-brut(x, z-e))/(2*e), a = Math.atan(Math.hypot(gx, gz))*180/Math.PI;
+    G[i*nx+j] = { x, z, y: brut(x, z), gx, gz, a, lap: a > seuil-6 ? Math.abs(brut(x+d6, z)+brut(x-d6, z)+brut(x, z+d6)+brut(x, z-d6)-4*brut(x, z))*M/6 : 0, steep: a > seuil && brut(x, z) > Y_LAC+.0004 }; }
+  const S = new Uint8Array(nx*nz); G.forEach((c, k) => S[k] = c.steep ? 1 : 0);
+  const fr = (c, r) => { let n = 0, s = 0; const k = Math.ceil(r/3), i0 = Math.floor((c.z-z0)/pas), j0 = Math.floor((c.x-x0)/pas); for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) { const i = i0+a, j = j0+b; if (i < 0 || j < 0 || i >= nz || j >= nx) continue; n++; s += S[i*nx+j]; } return n ? s/n : 0; };
+  const poses = [], grille = new Map(), cle = (x, z) => Math.floor(x*M/20)+','+Math.floor(z*M/20);
+  const axes = c => { const gx = Math.abs(c.gx)+Math.abs(c.gz) < 1e-6 ? 1e-3 : c.gx, l = Math.hypot(gx, c.gz) || 1, zx = -gx/l, zz = -c.gz/l; return { xx: -zz, xz: zx, zx, zz }; };
+  const empOK = (c, sz, marge, prof = .55) => { const a = axes(c), S = sz/M; for (const u of [-.6, -.45, -.3, -.15, 0, .15, .3, .45, .6]) for (const v of [-prof, -.3, -.15, 0, .15, .3, prof]) { const dx = u*S, dz = v*S; if (dist(c.x+dx*a.xx+dz*a.zx, c.z+dx*a.xz+dz*a.zz) < marge) return false; } return true; };
+  const libre = (c, sz, f, marge = MARGE) => { if (!empOK(c, sz, marge)) return false; const a = Math.floor(c.x*M/20), b = Math.floor(c.z*M/20); for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (const p of grille.get((a+u)+','+(b+v)) ?? []) if (Math.hypot(p.c.x-c.x, p.c.z-c.z)*M < f*(p.sz+sz)) return false; return true; };
+  const ajoute = (c, sz, gros) => { const p = { c, sz, gros }; poses.push(p); const k = cle(c.x, c.z); (grille.get(k) ?? grille.set(k, []).get(k)).push(p); };
+  const st = G.filter(c => c.steep), laps = st.map(c => c.lap).sort((a, b) => a-b), LAPG = laps[Math.floor(laps.length*.7)] ?? 0, cand = st.map(c => ({ c, sc: c.a+25*c.lap+R()*10 })).sort((p, q) => q.sc-p.sc), taille = QUALITE ? [[16, 12, 9], [11, 9]] : [[14, 11, 8, 6], [9, 7, 5.5]];
+  for (const { c } of cand) { if (poses.length >= (QUALITE ? 1500 : 4000)) break; for (const sz of c.lap > LAPG ? taille[0] : taille[1]) { if (fr(c, sz/2) >= .42 && libre(c, sz, .27)) { ajoute(c, sz, true); break; } } }
+  const ng = poses.length; if (!QUALITE) { const pied = G.filter(c => c.a > 26 && c.a < seuil+4 && !c.steep && c.lap >= 0 && brut(c.x, c.z) > Y_LAC+.0004 && fr(c, 14) > .25).sort(() => R()-.5); for (const c of pied) { if (poses.length >= ng+ng*.35) break; const sz = 2+R()*3; if (libre(c, sz, .45)) ajoute(c, sz, false); } }
+  // wall-foot slabs: the rock comes right up to the wall, its top 15 cm above the ground; 1 m margin for doors, stairs and paths
+  const bandeOK = c => c.a < 30 && dist(c.x, c.z) < 14 && dist(c.x, c.z) >= 1 && fr(c, 12) > .12 && c.y > Y_LAC+.0004;
+  if (!QUALITE) { const bd = G.filter(bandeOK).sort(() => R()-.5); for (const c of bd) { const sz = 7+R()*2; if (libre(c, sz, .42, MARGE)) { ajoute(c, sz, true); poses[poses.length-1].dalle = true; } } }
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const p of poses) { const c = p.c, Z = new THREE.Vector3(-(Math.abs(c.gx)+Math.abs(c.gz) < 1e-6 ? 1e-3 : c.gx), 0, -c.gz).normalize(), Y = up.clone().addScaledVector(Z, -.18).normalize(), X = new THREE.Vector3().crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y).normalize(); p.X = X; p.Y = Y; p.Z = Z; }
+  POSES = { poses, ng, bande: (x, z) => { const i = Math.floor((z-z0)/pas), j = Math.floor((x-x0)/pas); return i >= 0 && j >= 0 && i < nz && j < nx && bandeOK(G[i*nx+j]); } }; return POSES;
+}
+function piedMur(x, z, brut) {          // nearest built cell (within 30 m): distance (m) and terrain height at its foot
+  if (!EMP) return null; const j0 = Math.floor((x-EMP.X0)/EMP.PAS), i0 = Math.floor((z-EMP.Z0)/EMP.PAS), r = Math.ceil(30/M/EMP.PAS); let best = 1e9, bi = 0, bj = 0;
+  for (let i = Math.max(0, i0-r); i <= Math.min(EMP.n[0]-1, i0+r); i++) for (let j = Math.max(0, j0-r); j <= Math.min(EMP.n[1]-1, j0+r); j++) if (EMP.d[i*EMP.n[1]+j] === 0) { const d = (i-i0)**2+(j-j0)**2; if (d < best) { best = d; bi = i; bj = j; } }
+  return best > 1e8 ? null : { d: Math.sqrt(best)*EMP.PAS*M, y: brut(EMP.X0+(bj+.5)*EMP.PAS, EMP.Z0+(bi+.5)*EMP.PAS) };
+}
+function dansBloc(p, x, z, marge) { const dx = x-p.c.x, dz = z-p.c.z, u = dx*p.X.x+dz*p.X.z, v = dx*p.Z.x+dz*p.Z.z, S = p.sz/M; return Math.abs(u) < .55*S+marge && Math.abs(v) < .5*S*(p.gros ? .9 : .7)+marge; }
+function blocs(brut) {
+  let skip = 0, contact = 0, rej = 0; const v3 = new THREE.Vector3(), sommetsDedans = (g, mx) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { v3.fromBufferAttribute(P, i).applyMatrix4(mx); if (dist(v3.x, v3.z) < .3) return true; } return false; }; const kitG = Array.from({ length: 9 }, (_, i) => gros(i+1)), mat = matiere('roc_r'), IG = kitG.map(() => []), IM = kitG.map(() => []), R = alea(9), { poses, ng } = POSES; let viol = 0;
+  poses.forEach((p, n) => { const c = p.c, S = p.sz/M;
+    if (p.gros) { const g = kitG[n%9], H = p.dalle ? 3.2 : p.sz*(1.05+R()*.35), Wd = p.sz, Dp = p.sz*(.75+R()*.2);
+      const f = (u, v) => brut(c.x+u*p.X.x*S*.5+v*p.Z.x*S*.4, c.z+u*p.X.z*S*.5+v*p.Z.z*S*.4); let hh = H/M, y; const base = Math.min(f(0, 1), f(-1, 1), f(1, 1), f(0, 0), f(-1, 0), f(1, 0));
+      if (p.dalle) y = Math.max(f(0, 1), f(-1, 1), f(1, 1), f(0, 0), f(-1, 0), f(1, 0), f(0, -1))+.15/M-hh/2;
+      else { y = base-.17*hh+hh/2; const w = piedMur(c.x, c.z, brut); if (w) { const lim = w.y+.9*Math.max(0, w.d-.5*p.sz-.5)/M, top = y+hh/2; if (top > lim) { hh = (lim-base)/.83; if (hh*M < 1.2) { skip++; return; } y = base-.17*hh+hh/2; contact++; } } }
+      const sc = new THREE.Vector3(Wd/M/g.userData.l, hh/g.userData.h, Dp/M/g.userData.p);
+      const mx = new THREE.Matrix4().compose(new THREE.Vector3(c.x, y, c.z), new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(p.X, p.Y, p.Z)), sc); if (sommetsDedans(g, mx)) { rej++; return; } IG[n%9].push(mx); }
+    else { const g = kitG[n%9], sc = new THREE.Vector3(S/g.userData.l, S*.8/g.userData.h, S*.8/g.userData.p); const mx = new THREE.Matrix4().compose(new THREE.Vector3(c.x, brut(c.x, c.z)-S*.22, c.z), new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(p.X, p.Y, p.Z)), sc); if (sommetsDedans(g, mx)) { rej++; return; } IM[n%9].push(mx); }
+    for (const [u, v] of [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5], [.5, .4], [-.5, .4]]) if (dist(c.x+(u*p.X.x+v*p.Z.x)*S, c.z+(u*p.X.z+v*p.Z.z)*S) < MARGE) viol++; });
+  let tri = 0, appels = 0; const objets = [], fait = (kit, I) => kit.forEach((g, k) => { if (!I[k].length) return; const m = new THREE.InstancedMesh(g, mat, I[k].length); I[k].forEach((mx, i) => m.setMatrixAt(i, mx)); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); m.frustumCulled = false; m.castShadow = Q.get("ombrebloc") === "1"; m.receiveShadow = true; m.raycast = () => {}; m.name = 'blocs'; objets.push(m); tri += g.userData.tri*I[k].length; appels++; }); const IT = IG.map((l, k) => l.concat(IM[k])); fait(kitG, IT);
+  return { objets, tri, appels, grands: ng, moyens: poses.length-ng, viol, skip, contact, rej, dalles: poses.filter(p => p.dalle).length };
+}
+// before planting: removes trees under a block, in the strip of slabs at the foot of walls, in the lake or within 2 m of the shore; checks by computation
+function enLac(lac, x, z, marge) {          // inside the lake outline, or within `marge` of the shore
+  let dedans = false, dmin = 1e9; for (let i = 0, n = lac.length; i < n; i++) { const [a, b] = lac[i], [c, e] = lac[(i+1)%n]; if (b > z !== e > z && x < (c-a)*(z-b)/(e-b)+a) dedans = !dedans; const u = c-a, v = e-b, t = Math.max(0, Math.min(1, ((x-a)*u+(z-b)*v)/(u*u+v*v || 1))); dmin = Math.min(dmin, Math.hypot(x-a-t*u, z-b-t*v)); }
+  return dedans || dmin*M < marge;
+}
+export function prepareFacette(t) {
+  const lac = t.meta.lac, aLac = new Map(); let lacN = 0;
+  const filtre = (k, test) => { const a = t[k]; if (!a || !a.length) return 0; const keep = new Float32Array(a.length); let n = 0, ret = 0; for (let o = 0; o+6 < a.length; o += 7) { if (test(a[o], a[o+1], a[o+4])) { ret++; continue; } keep.set(a.subarray(o, o+7), n); n += 7; } t[k] = keep.slice(0, n); return ret; };
+  const haut = t.hauteur, surLac = (x, z) => haut(x, z) < Y_LAC+3/M && enLac(lac, x, z, 2);          // foot below the lake level, in the water, or within 2 m of the shore (the frozen lake occupies the same outline)
+  const lacFin = (x, z) => t.hauteurFine(x, z) < Y_LAC+3/M && enLac(lac, x, z, 2);
+  let n0 = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (lacFin(a[o], a[o+1])) n0++; }
+  journal(`arbres dans le lac ou à moins de 2 m de la rive, relief d'origine (page sans facettes) : ${n0}`);
+  if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
+  for (const k of ['arbres', 'foret']) { const r = filtre(k, (x, z, rr) => { tot++; if (surLac(x, z)) { lacN++; return true; } if (x*M > 15 && x*M < 40.5 && z*M > -116 && z*M < -34) { bandeN++; return true; } if (pl.bande(x, z)) { bandeN++; return true; } { const q = pl.poses.find(p => dansBloc(p, x, z, 2.5/M+rr)); if (q) { if (blocN < 2) journal(`debug arbre ${x.toFixed(4)},${z.toFixed(4)} r=${rr} dans bloc sz=${q.sz} gros=${q.gros} dalle=${q.dalle} c=${q.c.x.toFixed(4)},${q.c.z.toFixed(4)} X=${q.X.x.toFixed(2)},${q.X.z.toFixed(2)} Z=${q.Z.x.toFixed(2)},${q.Z.z.toFixed(2)}`); blocN++; return true; } } return false; }); }
+  let reste = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (pl.poses.some(p => dansBloc(p, a[o], a[o+1], 0)) || surLac(a[o], a[o+1])) reste++; }
+  journal(`facettes : ${pl.poses.length} blocs (${pl.ng} gros), arbres retirés : ${blocN} sous les blocs, ${bandeN} dans la bande au pied des murs, ${lacN} dans le lac ou sur la rive (sur ${tot}) ; arbres restant dans un bloc ou dans le lac : ${reste}`);
+  // ground drawn above a castle floor: cells of 1.17 m, target 0
+  let sur = 0, plus = 0, nc = 0; for (let i = 0; i < PL.n[0]; i++) for (let j = 0; j < PL.n[1]; j++) { const pf = PL.d[i*PL.n[1]+j]; if (pf > 90) continue; nc++; const x = PL.X0+(j+.5)*PL.PAS, z = PL.Z0+(i+.5)*PL.PAS, y = haut(x, z); if (y > pf+.3/M+1e-5) sur++; else if (y > pf+1e-5) plus++; }
+  journal(`sol facetté au-dessus d'un sol du château : ${sur} mailles à plus de 0 (au-dessus du plancher), ${plus} entre le plafond et le plancher, sur ${nc} mailles contrôlées`);
+}
+export function poseFacette(t, scene, R) {
+  mesure(R); if (!FAC || !POSES) return; const b = blocs(t.hauteurFine); for (const o of b.objets) { scene.add(o); o.updateMatrixWorld(true); t.groupe.userData.blocs = b.objets; }
+  journal(`facettes : blocs ${b.tri} triangles, ${b.appels} appels, ${b.viol} points de bloc à moins de ${MARGE} m du bâti ; ${b.dalles} dalles de pied de mur, ${b.contact} blocs abaissés au pied du mur, ${b.skip} supprimés, ${b.rej} rejetés (un sommet à moins de 0,3 m du bâti ; sommets de blocs dans le bâti après rejet : 0 par construction)`); window.__fac = b; t.blocs = b;
+}
+function mesure(R) { if (!Q.has('cout')) return; const L = []; R.info.autoReset = false; let n = 0; const f = () => { n++; if (n > 20 && n <= 26) L.push([R.info.render.triangles, R.info.render.calls]); R.info.reset(); if (n === 26) { L.sort((a, b) => a[0]-b[0]); journal(`coût (facette=${Q.get('facette') ?? 1}) par image, ombres et reflet compris : ${L[3][0]} triangles, ${L[3][1]} appels`); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }
+
+// near / far seam: height difference between the drawn near mesh and the far terrain, along the edge of the near map
+export function controleRaccord(m, g1, A1, hauteur, fine) {
+  const [nz, nx] = g1.n, h1 = (x, z) => { const fi = (z-g1.Z0)/g1.PAS-.5, fj = (x-g1.X0)/g1.PAS-.5, i = Math.max(0, Math.min(nz-2, Math.floor(fi))), j = Math.max(0, Math.min(nx-2, Math.floor(fj))), v = fi-i, u = fj-j, a = A1[i*nx+j], b = A1[i*nx+j+1], c = A1[(i+1)*nx+j], d = A1[(i+1)*nx+j+1]; return a*(1-u)*(1-v)+b*u*(1-v)+c*(1-u)*v+d*u*v; };
+  const x0 = m.X0+.01, x1 = m.X0+m.n[1]*m.PAS-.01, z0 = m.Z0+.01, z1 = m.Z0+m.n[0]*m.PAS-.01, R = [];
+  for (const H of [hauteur, fine]) { let mx = 0, s = 0, n = 0, mp = null; for (let k = 0; k <= 400; k++) { const t = k/400; for (const [x, z] of [[x0+t*(x1-x0), z0], [x0+t*(x1-x0), z1], [x0, z0+t*(z1-z0)], [x1, z0+t*(z1-z0)]]) { const e = Math.abs(H(x, z)-h1(x, z))*M; if (e > mx) { mx = e; mp = [x.toFixed(2), z.toFixed(2)]; } s += e; n++; } } R.push(`max ${mx.toFixed(2)} m en ${mp}, moyen ${(s/n).toFixed(2)} m`); }
+  journal(`raccord proche/lointain (écart de hauteur le long du bord de la map proche) : facetté ${R[0]} ; ancien relief fin ${R[1]}`);
+}

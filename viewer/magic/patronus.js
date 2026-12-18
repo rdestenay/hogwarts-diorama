@@ -1,10 +1,10 @@
-// Patronus: a stag of silvery mist, always there, standing at the forest edge, on the other side of the lake. It breathes, turns its head a little, an ear moves. Soft glow at night, very pale by day.
+// Patronus: a stag of silvery mist, always there, standing at the forest edge, on the lake shore, on the bank opposite the castle. It breathes, turns its head a little, an ear moves. Soft glow at night, very pale by day.
 // A single place, a single orientation, fixed in the world (visible from the opening view): nothing depends on the camera, outside the frame it is not seen. Two draw calls.
 import { THREE, M, Y_LAC } from '../common.js';
 import { V, f1, G, matiere, Geo, inst} from './tools.js';
 import * as TER from '../terrain.js';
 const GEL = TER.uGel ?? { value: 0 };
-const NQ = 14, CAP = -1.45, ICI = { p: [.715*293, -.4352*293, -1.527*293], ar: [[.783, -1.521, 7.3], [.779, -1.503, 7.1], [.781, -1.509, 7.8], [.785, -1.521, 5.4]].map(([x, z, h]) => [x*293, -.4352*293, z*293, h]) };          // terrain stade16c: on the bank, 8 m from the water, woods 20 m behind; it faces the lake, three-quarter view for the opening view          // 6 m from the water, measured on the opening view
+const NQ = 14, CAP = 1.25, Y0 = -.4352, ICI = { p: [-.9078*293, Y0*293, -.03*293], ar: [[-.946, -.031, 15.8], [-.95, -.024, 16.1], [-.944, -.003, 14.7], [-.956, -.044, 17.6]].map(([x, z, h]) => [x*293, Y0*293, z*293, h]) };
 // body in metres, head raised, z forward. aK = (sorte, a, b): 0 trunk, 1 neck and head (a = share of neck, b = head), 2 leg (a = number), 3 antlers, 4 ear
 function corps() {
   const g = new Geo(); g.tube([[0, 1.13, -.80, .03, .05], [0, 1.14, -.74, .15, .18], [0, 1.15, -.60, .215, .25], [0, 1.13, -.36, .23, .265], [0, 1.11, -.05, .225, .265], [0, 1.11, .22, .23, .30], [0, 1.15, .44, .205, .31], [0, 1.21, .60, .14, .22], [0, 1.24, .70, .03, .06]], 14, [0, 0, 0]);
@@ -21,7 +21,7 @@ function corps() {
 const COUL = 'vec3(.56,.72,.98)';
 export class Patronus {
   constructor(m) {
-    this.m = m; this.L = [ICI].map(l => ({ p: V(...l.p), ar: l.ar, face: l.face ?? 1, tete: V(...l.p).add(V(0, 2.2, 0)).multiplyScalar(M) }));
+    this.m = m; this.cap = CAP; this.L = [ICI].map(l => ({ p: V(...l.p), ar: l.ar, face: l.face ?? 1, tete: V(...l.p).add(V(0, 2.2, 0)).multiplyScalar(M) }));
     this.u = { uB: f1(V()), uF: f1(V(0, 0, 1)), uH: f1(V(0, 1, 0)), uN: f1(V(0, 1, 0)), uS: f1(1.3), uI: f1(0), uForme: f1(0), uOp: f1(0), uTe: f1(V()) }; this.l = this.L[0];
     const g = corps(), mat = matiere(`attribute vec3 aK;uniform vec3 uB,uF,uH,uTe;uniform float uS;varying vec3 vL,vN3,vR,vT;varying float vS;
 void main(){vec3 p=position,n=normal;vL=p;vS=aK.x;float k=aK.x;p.xy=vec2(0.,1.12)+(p.xy-vec2(0.,1.12))*(k<.5?1.+.018*sin(uMT*1.7)*smoothstep(-.6,.2,p.z):1.);

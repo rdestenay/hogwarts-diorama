@@ -22,7 +22,8 @@ export const ICONES = {
   Windy: SVG(P('M3 9h10.500a2.800 2.800 0 1 0-2.800-2.800') + P('M3 13h14.500a2.800 2.800 0 1 1-2.800 2.800') + P('M3 17h6.500a2.300 2.300 0 1 1-2.300 2.300')),
   Snowfall: SVG(P(NUAGE.replace(/17\.5/, '14.500')) + P('M8.500 17.500v3M7.200 18.200l2.600 1.600M9.800 18.200l-2.600 1.600M15.500 17.500v3M14.200 18.200l2.600 1.600M16.800 18.200l-2.600 1.600')),
   Overcast: SVG(P('M9.500 7.200A3.700 3.700 0 0 1 16.600 6.500') + P('M6.500 18.500h11a3.500 3.500 0 0 0 .3-7 4.900 4.900 0 0 0-9.200.8A3.100 3.100 0 0 0 6.500 18.500z') + P('M4 21.500h16', 'stroke-opacity=".6"')),
-  chevron: SVG(P('M6 9l6 6 6-6'))
+  chevron: SVG(P('M6 9l6 6 6-6')),
+  croix: SVG(P('M7 7l10 10M17 7L7 17'))
 };
 // a round button of a dial: placed on the circle, at the desired angle (in degrees, 0 = top, clockwise)
 export function rond(hote, nom, icone, angle, rayon = 36) {

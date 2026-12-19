@@ -1,5 +1,162 @@
 {
- "retraits": [],
+ "retraits": [
+  {
+   "x": 1.2912,
+   "z": -0.551,
+   "r": 0.003,
+   "note": "cabane, plan du film : grand conifère à gauche"
+  },
+  {
+   "x": 1.315,
+   "z": -0.5472,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa clair au milieu"
+  },
+  {
+   "x": 1.2851,
+   "z": -0.5951,
+   "r": 0.003,
+   "note": "cabane, plan du film : feuillu à gauche"
+  },
+  {
+   "x": 1.335,
+   "z": -0.5649,
+   "r": 0.003,
+   "note": "cabane, plan du film : petit conifère au milieu"
+  },
+  {
+   "x": 1.321,
+   "z": -0.589,
+   "r": 0.003,
+   "note": "cabane, plan du film : conifère sombre au milieu"
+  },
+  {
+   "x": 1.421,
+   "z": -0.497,
+   "r": 0.003,
+   "note": "cabane, plan du film : sapin à droite de la cabane"
+  },
+  {
+   "x": 1.4489,
+   "z": -0.4951,
+   "r": 0.003,
+   "note": "cabane, plan du film : sapin à droite de la cabane"
+  },
+  {
+   "x": 1.4407,
+   "z": -0.5176,
+   "r": 0.003,
+   "note": "cabane, plan du film : sapin derrière le jeune pin"
+  },
+  {
+   "x": 1.4609,
+   "z": -0.483,
+   "r": 0.003,
+   "note": "cabane, plan du film : sapin à droite"
+  },
+  {
+   "x": 1.2591,
+   "z": -0.7211,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (chêne tordu)"
+  },
+  {
+   "x": 1.2489,
+   "z": -0.7649,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (chêne tordu)"
+  },
+  {
+   "x": 1.2108,
+   "z": -0.7709,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (chêne tordu)"
+  },
+  {
+   "x": 1.201,
+   "z": -0.7969,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (chêne tordu)"
+  },
+  {
+   "x": 1.3369,
+   "z": -0.829,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (chêne tordu)"
+  },
+  {
+   "x": 1.353,
+   "z": -0.803,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (chêne tordu)"
+  },
+  {
+   "x": 1.3711,
+   "z": -0.789,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (chêne tordu)"
+  },
+  {
+   "x": 1.441,
+   "z": -0.6811,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (chêne tordu)"
+  },
+  {
+   "x": 1.447,
+   "z": -0.7131,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (chêne tordu)"
+  },
+  {
+   "x": 1.4809,
+   "z": -0.689,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (chêne tordu)"
+  },
+  {
+   "x": 1.4971,
+   "z": -0.6509,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (pin sylvestre)"
+  },
+  {
+   "x": 1.5009,
+   "z": -0.6109,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (pin sylvestre)"
+  },
+  {
+   "x": 1.5749,
+   "z": -0.6271,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (pin sylvestre)"
+  },
+  {
+   "x": 1.5409,
+   "z": -0.597,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (pin sylvestre)"
+  },
+  {
+   "x": 1.5651,
+   "z": -0.571,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (pin sylvestre)"
+  },
+  {
+   "x": 1.5949,
+   "z": -0.6011,
+   "r": 0.003,
+   "note": "cabane, plan du film : épicéa remplacé (pin sylvestre)"
+  },
+  {
+   "x": 1.3191,
+   "z": -0.557,
+   "r": 0.003,
+   "note": "cabane, plan du film : petit conifère au milieu"
+  }
+ ],
  "reduits": [
   {
    "x": 1.317,
@@ -313,6 +470,186 @@
    "R": 0.0142,
    "sorte": 1,
    "note": "R006 devant le mur entre les deux tours (reprise)"
+  },
+  {
+   "x": 1.2612,
+   "z": -0.6281,
+   "H": 0.046,
+   "R": 0.0138,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : vieux chêne tordu en lisière"
+  },
+  {
+   "x": 1.2747,
+   "z": -0.6153,
+   "H": 0.04,
+   "R": 0.012,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : vieux chêne tordu en lisière"
+  },
+  {
+   "x": 1.2902,
+   "z": -0.6318,
+   "H": 0.048,
+   "R": 0.0144,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : vieux chêne tordu en lisière"
+  },
+  {
+   "x": 1.3051,
+   "z": -0.6054,
+   "H": 0.04,
+   "R": 0.012,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : vieux chêne tordu en lisière"
+  },
+  {
+   "x": 1.2591,
+   "z": -0.7211,
+   "H": 0.065,
+   "R": 0.0273,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.2489,
+   "z": -0.7649,
+   "H": 0.075,
+   "R": 0.0315,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.2108,
+   "z": -0.7709,
+   "H": 0.0543,
+   "R": 0.0228,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.201,
+   "z": -0.7969,
+   "H": 0.075,
+   "R": 0.0315,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.3369,
+   "z": -0.829,
+   "H": 0.075,
+   "R": 0.0315,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.353,
+   "z": -0.803,
+   "H": 0.0568,
+   "R": 0.0238,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.3711,
+   "z": -0.789,
+   "H": 0.075,
+   "R": 0.0315,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.441,
+   "z": -0.6811,
+   "H": 0.075,
+   "R": 0.0315,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.447,
+   "z": -0.7131,
+   "H": 0.0654,
+   "R": 0.0275,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.4809,
+   "z": -0.689,
+   "H": 0.075,
+   "R": 0.0315,
+   "sorte": 1,
+   "essence": 2,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.4971,
+   "z": -0.6509,
+   "H": 0.1102,
+   "R": 0.0231,
+   "sorte": 0,
+   "essence": 1,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.5009,
+   "z": -0.6109,
+   "H": 0.1257,
+   "R": 0.0264,
+   "sorte": 0,
+   "essence": 1,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.5749,
+   "z": -0.6271,
+   "H": 0.0821,
+   "R": 0.0172,
+   "sorte": 0,
+   "essence": 1,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.5409,
+   "z": -0.597,
+   "H": 0.1138,
+   "R": 0.0239,
+   "sorte": 0,
+   "essence": 1,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.5651,
+   "z": -0.571,
+   "H": 0.0829,
+   "R": 0.0174,
+   "sorte": 0,
+   "essence": 1,
+   "note": "cabane, plan du film : à la place d'un épicéa"
+  },
+  {
+   "x": 1.5949,
+   "z": -0.6011,
+   "H": 0.0594,
+   "R": 0.0125,
+   "sorte": 0,
+   "essence": 1,
+   "note": "cabane, plan du film : à la place d'un épicéa"
   }
  ]
 }

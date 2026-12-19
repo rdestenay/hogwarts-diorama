@@ -26,6 +26,8 @@ const dist = (x, z) => { if (!EMP) return 99; const j = Math.floor((x-EMP.X0)/EM
 const MARGE = 1.5;
 let PL = null;          // ground ceiling (plafond_sol.py): maximum height of the drawn ground above a castle ground
 const plAt = (x, z) => { if (!PL) return 99; const j = Math.floor((x-PL.X0)/PL.PAS), i = Math.floor((z-PL.Z0)/PL.PAS); return i < 0 || j < 0 || i >= PL.n[0] || j >= PL.n[1] ? 99 : PL.d[i*PL.n[1]+j]; };
+// inputs of the tree layout held here (fingerprint of the offline layout, arbres.js)
+export const etatSol = () => ({ FAC, QUALITE, EMP, PL });
 export async function chargeEmprise() {
   if (EMP) return; EMP = await fetch('crag_footprint.json').then(r => r.json()); EMP.d = new Uint8Array(await (await fetch('crag_footprint.bin')).arrayBuffer());
   PL = await fetch('ground_ceiling.json').then(r => r.json()); PL.d = new Float32Array(await (await fetch('ground_ceiling.bin')).arrayBuffer());
@@ -104,7 +106,8 @@ function gros(graine) {
 
 // ---------- block plan, on the fine terrain, before planting ----------
 let POSES = null, ZN = null;
-const ROC_REPLATS = [[.24725, -.04137, 42], [.17915, -.0772, 30], [.14682, -.39931, 24], [.13764, -.31115, 24], [.49721, -.00357, 28], [.50875, .02106, 28]];
+const ROC_MOINS = [[.70, .30, 70, .55]];
+const ROC_REPLATS = [[.24725, -.04137, 42], [.17915, -.0772, 30], [.14682, -.39931, 24], [.13764, -.31115, 24], [.49721, -.00357, 28], [.50875, .02106, 28], [1.162, -.357, 45]];
 function planBlocs(brut0, m) {
   // R001/R010/R020: slopes are read on the surface actually drawn (terrain clamped under the wall-foot ceiling), so the sheer faces under the walls get blocks too
   const brut = (x, z) => Math.min(brut0(x, z), plAt(x, z));
@@ -134,6 +137,8 @@ function planBlocs(brut0, m) {
   if (!QUALITE) { const bd = G.filter(bandeOK).sort(() => R()-.5); for (const c of bd) { for (const sz of [7+R()*2, 5.5]) if (libre(c, sz, .42, MARGE)) { ajoute(c, sz, true); poses[poses.length-1].dalle = true; break; } } }
   // R010: targeted blocks around the grass ledges between wall foot and cliff, at the world points the user circled (ticket raycast); blocks stay 1 m clear of the built volume
   for (const [px, pz, rm] of ROC_REPLATS) for (const c of G.filter(q => Math.hypot(q.x-px, q.z-pz)*M < rm && q.y > Y_LAC+.0004 && dist(q.x, q.z) >= 1.2 && dist(q.x, q.z) < 40).sort(() => R()-.5)) for (const sz of [8, 6, 4.5, 3.5, 2.6]) if (libre(c, sz, .22, sz < 3 ? .6 : 1.0)) { ajoute(c, sz, true); break; }
+  // R037: where trees are asked for on a bare grey pan, part of the blocks is dropped so trees can stand between the remaining ones
+  for (let k = poses.length-1; k >= 0; k--) { const c = poses[k].c; for (const [zx, zz, zr, zp] of ROC_MOINS) if (Math.hypot(c.x-zx, c.z-zz)*M < zr && R() < zp) { poses.splice(k, 1); break; } }
   const up = new THREE.Vector3(0, 1, 0);
   for (const p of poses) { const c = p.c, Z = new THREE.Vector3(-(Math.abs(c.gx)+Math.abs(c.gz) < 1e-6 ? 1e-3 : c.gx), 0, -c.gz).normalize(), Y = up.clone().addScaledVector(Z, -.18).normalize(), X = new THREE.Vector3().crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y).normalize(); p.X = X; p.Y = Y; p.Z = Z; }
   POSES = { poses, ng, bande: (x, z) => { const i = Math.floor((z-z0)/pas), j = Math.floor((x-x0)/pas); return i >= 0 && j >= 0 && i < nz && j < nx && bandeOK(G[i*nx+j]); } }; return POSES;
@@ -199,18 +204,33 @@ function boiseLisiere(t) {
     const k = R(), sorte = k < .8 ? 0 : 1, H = sorte === 0 ? .030+.018*R() : .026+.016*R(); L.push(px, pz, y, H, H*(sorte === 1 ? .33 : .21), sorte, -2); }
   return Float32Array.from(L);
 }
-export function prepareFacette(t) {
+// R037/R039/R040: local tree density set by hand, [x, z, radius (m), density 0-1, max slope (deg)]; trees stay off roads and paving (terrain masks), 8 m from the built volume
+const ZONES_ARBRES = [[.70, .30, 70, .75, 58], [1.25, -.24, 55, .55, 40], [1.30, -.226, 40, .5, 40], [1.134, -.109, 32, .1, 40]];
+function boiseZones(t) {
+  const m = t.meta, R = alea(97), pas = 4.5/M, L = [], D = t.masques.D, [nz, nx] = m.n;
+  const route = (x, z) => { const i = Math.floor((z-m.Z0)/m.PAS), j = Math.floor((x-m.X0)/m.PAS); if (i < 0 || j < 0 || i >= nz || j >= nx) return false; const o = 4*(i*nx+j); return D[o+1] > 60 || D[o+3] > 60; };
+  for (const [cx, cz, r, dens, gmax] of ZONES_ARBRES) for (let x = cx-r/M; x < cx+r/M; x += pas) for (let z = cz-r/M; z < cz+r/M; z += pas) {
+    const px = x+(R()-.5)*pas*.9, pz = z+(R()-.5)*pas*.9, d = Math.hypot(px-cx, pz-cz)*M; if (d > r) continue;
+    const y = t.hauteur(px, pz), e = 1.5/M, g = Math.atan(Math.hypot((t.hauteur(px+e, pz)-t.hauteur(px-e, pz))/(2*e), (t.hauteur(px, pz+e)-t.hauteur(px, pz-e))/(2*e)))*57.3;
+    if (!(y > Y_LAC+.002) || g > gmax || dist(px, pz) < 8 || route(px, pz)) continue;
+    const p = dens*(1-.6*(d/r)**2)*(.3+.7*liss(.2, .55, vn(px-5, pz+9, 34))); if (R() > p) continue;
+    const k = R(), sorte = k < .75 ? 0 : 1, H = sorte === 0 ? .030+.018*R() : .026+.016*R(); L.push(px, pz, y, H, H*(sorte === 1 ? .33 : .21), sorte, -2); }
+  return Float32Array.from(L);
+}
+// pre: tree layout computed offline (arbres.js, chargePlaces) ; when given, only the rock plan is computed here and the kept trees come from it
+export function prepareFacette(t, pre = null) {
   const lac = t.meta.lac, aLac = new Map(); let lacN = 0;
-  const filtre = (k, test) => { const a = t[k]; if (!a || !a.length) return 0; const keep = new Float32Array(a.length); let n = 0, ret = 0; for (let o = 0; o+6 < a.length; o += 7) { if (test(a[o], a[o+1], a[o+4])) { ret++; continue; } keep.set(a.subarray(o, o+7), n); n += 7; } t[k] = keep.slice(0, n); return ret; };
+  const garde = {}, filtre = (k, test) => { const a = t[k]; if (!a || !a.length) return 0; const keep = new Float32Array(a.length), mk = garde[k] = new Uint8Array(Math.ceil(a.length/56)); let n = 0, ret = 0; for (let o = 0; o+6 < a.length; o += 7) { if (test(a[o], a[o+1], a[o+4])) { ret++; continue; } keep.set(a.subarray(o, o+7), n); n += 7; mk[o/7 >> 3] |= 1 << (o/7 & 7); } t[k] = keep.slice(0, n); return ret; };
   const haut = t.hauteur, surLac = (x, z) => haut(x, z) < Y_LAC+3/M && enLac(lac, x, z, 2);          // foot below the lake level, in the water, or within 2 m of the shore (the frozen lake occupies the same outline)
   const lacFin = (x, z) => t.hauteurFine(x, z) < Y_LAC+3/M && enLac(lac, x, z, 2);
-  let n0 = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (lacFin(a[o], a[o+1])) n0++; }
-  journal(`arbres dans le lac ou à moins de 2 m de la rive, relief d'origine (page sans facettes) : ${n0}`);
-  const ajout = FAC ? (() => { const a = boise(t), b = boiseNord(t), l = boiseLisiere(t), c = new Float32Array(a.length+b.length+l.length); c.set(a); c.set(b, a.length); c.set(l, a.length+b.length); return c; })() : null; if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
+  if (!pre) { let n0 = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (lacFin(a[o], a[o+1])) n0++; }
+  journal(`arbres dans le lac ou à moins de 2 m de la rive, relief d'origine (page sans facettes) : ${n0}`); }
+  const ajout = FAC && !pre ? (() => { const a = boise(t), b = boiseNord(t), l = boiseLisiere(t), z = boiseZones(t), c = new Float32Array(a.length+b.length+l.length+z.length); c.set(a); c.set(b, a.length); c.set(l, a.length+b.length); c.set(z, a.length+b.length+l.length); return c; })() : null; if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
+  if (pre) pre.applique(t); else {
   for (const k of ['arbres', 'foret']) { const r = filtre(k, (x, z, rr) => { tot++; if (surLac(x, z)) { lacN++; return true; } if (x*M > 15 && x*M < 40.5 && z*M > -116 && z*M < -34) { bandeN++; return true; } if (pl.bande(x, z)) { bandeN++; return true; } { const q = pl.poses.find(p => dansBloc(p, x, z, 2.5/M+rr)); if (q) { if (blocN < 2) journal(`debug arbre ${x.toFixed(4)},${z.toFixed(4)} r=${rr} dans bloc sz=${q.sz} gros=${q.gros} dalle=${q.dalle} c=${q.c.x.toFixed(4)},${q.c.z.toFixed(4)} X=${q.X.x.toFixed(2)},${q.X.z.toFixed(2)} Z=${q.Z.x.toFixed(2)},${q.Z.z.toFixed(2)}`); blocN++; return true; } } return false; }); }
-  if (ajout) { const keep = []; for (let o = 0; o < ajout.length; o += 7) if (!pl.poses.some(p => dansBloc(p, ajout[o], ajout[o+1], 2.5/M)) && !surLac(ajout[o], ajout[o+1])) keep.push(...ajout.slice(o, o+7)); const f = t.foret, n = new Float32Array(f.length+keep.length); n.set(f); n.set(keep, f.length); t.foret = n; journal(`reboisement des pentes autour du cours de vol : ${keep.length/7} arbres ajoutés (cours de vol et nappes nues du nord)`); }
+  if (ajout) { const keep = []; for (let o = 0; o < ajout.length; o += 7) if (!pl.poses.some(p => dansBloc(p, ajout[o], ajout[o+1], 2.5/M)) && !surLac(ajout[o], ajout[o+1])) keep.push(...ajout.slice(o, o+7)); const f = t.foret, n = new Float32Array(f.length+keep.length); n.set(f); n.set(keep, f.length); t.foret = n; t.placeFacette = { garde, ajouts: Float32Array.from(keep) }; journal(`reboisement des pentes autour du cours de vol : ${keep.length/7} arbres ajoutés (cours de vol et nappes nues du nord)`); }
   let reste = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (pl.poses.some(p => dansBloc(p, a[o], a[o+1], 0)) || surLac(a[o], a[o+1])) reste++; }
-  journal(`facettes : ${pl.poses.length} blocs (${pl.ng} gros), arbres retirés : ${blocN} sous les blocs, ${bandeN} dans la bande au pied des murs, ${lacN} dans le lac ou sur la rive (sur ${tot}) ; arbres restant dans un bloc ou dans le lac : ${reste}`);
+  journal(`facettes : ${pl.poses.length} blocs (${pl.ng} gros), arbres retirés : ${blocN} sous les blocs, ${bandeN} dans la bande au pied des murs, ${lacN} dans le lac ou sur la rive (sur ${tot}) ; arbres restant dans un bloc ou dans le lac : ${reste}`); }
   // ground drawn above a castle floor: cells of 1.17 m, target 0
   let sur = 0, plus = 0, nc = 0; for (let i = 0; i < PL.n[0]; i++) for (let j = 0; j < PL.n[1]; j++) { const pf = PL.d[i*PL.n[1]+j]; if (pf > 90) continue; nc++; const x = PL.X0+(j+.5)*PL.PAS, z = PL.Z0+(i+.5)*PL.PAS, y = haut(x, z); if (y > pf+.3/M+1e-5) sur++; else if (y > pf+1e-5) plus++; }
   journal(`sol facetté au-dessus d'un sol du château : ${sur} mailles à plus de 0 (au-dessus du plancher), ${plus} entre le plafond et le plancher, sur ${nc} mailles contrôlées`);

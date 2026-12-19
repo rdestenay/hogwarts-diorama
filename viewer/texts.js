@@ -10,8 +10,8 @@ export const ZONES = { acces: 'Castle approach', cabane: 'Hagrid’s hut', allee
 export const zone = z => ZONES[z] ?? (z[0].toUpperCase()+z.slice(1)).replace(/_/g, ' ');
 // image folder -> displayed group; empty: group not displayed (redundant, user request), cameras always reachable via ?cam=N
 export const GROUPES = { frames_chateau_plus_nettes: 'Film stills', frames_chateau: '', photos_set: '', quidditch_3d: 'Teaser shots', cours_de_vol: '' }, GROUPE_AUTRE = '';          // "On set" and "Added views" removed (user request)
-const CAMERAS = { carte_postale: 'Illustrated postcard', 2: 'Snowy castle from the air', 1: 'Castle from the lake, night', 3: 'Castle towers, night', 6: 'Great Hall from above', 5: 'Flying lesson below the castle', 4: 'Broom flight past the castle', 7: 'Topiary garden, snowball fight', 33: 'Goal hoops, winter match', 32: 'Stands in the snow', 30: 'Pitch from the tunnel, summer', 36: 'Capture, pink powder jets', 31: 'Players’ tunnel', cabane: 'Hagrid’s hut' };
-export const ORDRE = ['2', '1', '3', '6', '5', '4', '7', '33', '32', '30', '36', 'cabane', 'carte_postale']          // "Film cameras" menu: a single list, from the widest to the closest, then the stadium; the other cameras remain accessible through ?cam=N;
+const CAMERAS = { carte_postale: 'Illustrated postcard', 2: 'Snowy castle from the air', 1: 'Castle from the lake, night', 3: 'Castle towers, night', 6: 'Great Hall from above', 5: 'Flying lesson below the castle', 4: 'Broom flight past the castle', 7: 'Topiary garden, snowball fight', 33: 'Goal hoops, winter match', 32: 'Stands in the snow', 30: 'Pitch from the tunnel, summer', 31: 'Players’ tunnel', cabane: 'Hagrid’s hut' };
+export const ORDRE = ['2', '1', '3', '6', '5', '4', '7', '33', '32', '30', 'cabane', 'carte_postale']          // "Film cameras" menu: a single list, from the widest to the closest, then the stadium; the other cameras remain accessible through ?cam=N;
 export const camera = c => CAMERAS[c] ?? `Camera ${c}`;
 export const terrain = n => n.replace(/^finale/, 'final').replace(/^etape/, 'stage ').replace(/^essai/, 'trial ').replace(/^stade/, 'pitch ').replace(/_/g, ' ');
 export const T = {

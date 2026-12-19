@@ -119,18 +119,18 @@ void main(){vec4 l=lieu(int(aI.x+.5));float a=uT*${(2*Math.PI/DUREE*260).toFixed
     for (const [x, y, z] of [[51.3, 13.4, 53], [53, 13.4, 47.5], [54.6, 13.4, 42], [59.9, 15.9, 28], [59.9, 15.9, 21.5], [59.9, 15.9, 9], [59.9, 15.9, -9], [59.9, 15.9, -15.2], [59.9, 15.9, -21.5], [59.9, 15.9, -28], [54.6, 13.4, -42], [53, 13.4, -47.5], [51.3, 13.4, -53]]) L.push(x, y, z, t0+(53-z)/106*1.9);
     this.jetsT = L.filter((_, i) => i%4 === 3); const A = []; for (let i = 0; i < L.length/4; i++) A.push(al(), .84+.30*al(), al());
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); inst(g, { aJ: [4, L], aG: [3, A] });
-    this.ajoute('jets', new THREE.Mesh(g, matiere({ ...this.u, uPas: f1(14), uJH: f1(1), uJL: f1(1) }, `attribute vec4 aJ;attribute vec3 aG;flat varying vec3 vG,vO0,vDer;flat varying float vAge;varying vec3 vD,vF3,vT;
+    this.ajoute('jets', new THREE.Mesh(g, matiere({ ...this.u, uPas: f1(14) }, `attribute vec4 aJ;attribute vec3 aG;flat varying vec3 vG,vO0,vDer;flat varying float vAge;varying vec3 vD,vF3,vT;
 vec3 versS(vec3 p){return vec3(RT.x*p.x-RT.y*p.z,p.y,RT.y*p.x+RT.x*p.z);}
 void main(){float a=uT-aJ.w;vAge=a;vG=aG;if(a<0.||a>13.){gl_Position=vec4(0.,0.,2.,1.);return;}
  vec3 der=vec3(.55,0.,.85)*(1.5*a*a/(a+3.));vDer=der;vec3 cam=versS(cameraPosition-ORI)/M-aJ.xyz,ce=der*.72+vec3(0.,11.5,0.),v=normalize(ce-cam),r=normalize(vec3(-v.z,0.,v.x)+vec3(1e-5,0.,0.)),u=cross(r,v);float le=5.6+.5*length(der),co=sqrt(max(0.,1.-v.y*v.y));
  vec3 P=ce+r*position.x*le+u*position.y*(13.*co+le*abs(v.y));vO0=cam;vD=P-cam;vec3 W=monde(P+aJ.xyz),q=W-cameraPosition;vF3=brume(vec3(0.),q,cameraPosition.y);vT=brume(vec3(1.),q,cameraPosition.y)-vF3;gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`,
-      `uniform float uPas,uJH,uJL;flat varying vec3 vG,vO0,vDer;flat varying float vAge;varying vec3 vD,vF3,vT;
+      `uniform float uPas;flat varying vec3 vG,vO0,vDer;flat varying float vAge;varying vec3 vD,vF3,vT;
 const vec2 RS=vec2(${ROT.map(v => v.toFixed(7))});
 float ha(float n){return fract(sin(n*91.345+vG.x*47.13)*47453.547);}
-void main(){float a=vAge,H=17.*uJH*vG.y*(1.-exp(-2.3*a))+.22*a+.01;
+void main(){float a=vAge,H=17.*vG.y*(1.-exp(-2.3*a))+.22*a+.01;
  // repère cisaillé : le vent couche la colonne, le rayon reste une droite
  vec3 o=vO0,d=normalize(vD);vec3 k=vDer*(.7/17.);o-=vDer*.3+k*o.y;d-=k*d.y;
- float R0=min(4.9,3.05+.50*a)*uJL,A=dot(d.xz,d.xz),B=dot(o.xz,d.xz),C=dot(o.xz,o.xz)-R0*R0,D=B*B-A*C;if(D<=0.)discard;D=sqrt(D);float t0=(-B-D)/A,t1=(-B+D)/A,ya=(-.2-o.y)/d.y,yb=(24.-o.y)/d.y;t0=max(max(t0,min(ya,yb)),0.);t1=min(t1,max(ya,yb));
+ float R0=min(4.9,3.05+.50*a),A=dot(d.xz,d.xz),B=dot(o.xz,d.xz),C=dot(o.xz,o.xz)-R0*R0,D=B*B-A*C;if(D<=0.)discard;D=sqrt(D);float t0=(-B-D)/A,t1=(-B+D)/A,ya=(-.2-o.y)/d.y,yb=(24.-o.y)/d.y;t0=max(max(t0,min(ya,yb)),0.);t1=min(t1,max(ya,yb));
  float tr=1.,fin=1.-smoothstep(8.,13.,a),vieux=smoothstep(.8,5.,a),feu=smoothstep(0.,.05,a)*(1.-smoothstep(1.05,1.95,a));vec3 col=vec3(0.),L=normalize(vec3(RS.x*uAstre.x-RS.y*uAstre.z,uAstre.y,RS.y*uAstre.x+RS.x*uAstre.z));
  vec3 amb=uAmbHaut*.75+uAmbBas*.35+vec3(.05,.03,.02)*uNuit,alb=mix(vec3(.56,.092,.140),vec3(.66,.29,.325),vieux);
  if(t1>t0){float n=uPas,dt=(t1-t0)/n,j=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
@@ -138,7 +138,7 @@ void main(){float a=vAge,H=17.*uJH*vG.y*(1.-exp(-2.3*a))+.22*a+.01;
    // feu : entonnoir étroit au pied, langues qui montent vite
    if(feu>0.&&y<7.){float nf=bruit(vec3(p.xz*1.15+vG.xz*30.,y*.55-a*9.))*.65+bruit(vec3(p.xz*2.6,y*1.2-a*15.+vG.x*9.))*.35,rf=.30+.36*y,e=clamp(1.22-r/rf*(1.-.25*smoothstep(1.,4.,y))-y/5.6+(nf-.5)*(1.5+.42*y),0.,1.)*feu*smoothstep(7.,4.,y);vec3 ce=mix(vec3(1.,.27,.045),vec3(1.,.62,.22),smoothstep(.10,.80,e));e*=e;col+=tr*ce*e*5.6*dt;tr*=exp(-e*.55*dt);}
    // poudre
-   float ra=(1.05+.75*smoothstep(0.,.22,f))*(1.+.12*a)*uJL;if(r>ra*1.6||f>1.3)continue;
+   float ra=(1.05+.75*smoothstep(0.,.22,f))*(1.+.12*a);if(r>ra*1.6||f>1.3)continue;
    float st=bruit(vec3(c*2.7/(1.+.1*a)+vG.xz*20.,f*.9+a*.1))*.7+bruit(vec3(c*6./(1.+.1*a)+vG.zx*20.,f*1.6))*.3,n2=bruit(vec3(c*.85/(1.+.12*a)+vG.zx*30.,f*mix(5.,9.,vieux)-a*.12)),n3=bruit(vec3(c*2.1+vG.xz*50.,f*mix(9.,22.,vieux)-a*.3)),nn=n2*.62+n3*.38;
    float de=smoothstep(1.08,.42,r/ra+(nn-.5)*(1.2+.6*vieux)+(st-.5)*.7*(1.-.6*vieux))*smoothstep(1.02,.80,f+(st-.5)*1.5*(1.-.4*vieux)+.10*r)*smoothstep(-.02,.03+.22*vieux,f+(n3-.5)*.12*vieux);
    de*=mix(1.,smoothstep(.12,.75,nn+.25*(1.-vieux)),.55+.4*vieux)*exp(-max(a-1.5,0.)*.30)*fin*(1.-.90*feu*smoothstep(6.5,.8,y+(nn-.5)*4.));if(de<.004)continue;
@@ -147,7 +147,7 @@ void main(){float a=vAge,H=17.*uJH*vG.y*(1.-exp(-2.3*a))+.22*a+.01;
    float q=exp(-de*1.75*dt);col+=tr*(1.-q)*alb*lu;tr*=q;if(tr<.015)break;}}
  // traînées incandescentes : fines, portées par la colonne ; largeur jamais sous le pixel, éclat réduit d'autant
  float px=length(vD)*length(fwidth(normalize(vD)))*.5,w=max(.030,px*.75),ec=.030/w;vec3 br=vec3(0.);
- if(a<3.2)for(float i=0.;i<11.;i++){float h1=ha(i+1.),h2=ha(i+21.),an=h1*6.283,vit=.72+.55*h2;vec2 s=vec2(cos(an),sin(an))*(.25+1.35*sqrt(ha(i+41.)));float ar=max(a-.12*ha(i+61.),0.),y=17.*uJH*vG.y*vit*(1.-exp(-2.5*ar))-1.1*ar*ar;s*=.35+.75*min(1.,y/9.);float tt=dot(s-o.xz,d.xz)/A;vec3 p=o+d*tt;float dx=length(p.xz-s),dy=y-p.y,q=exp(-dx*dx/(w*w));float lo=2.8*exp(-ar*.8)+.15,tn=step(0.,dy)*exp(-dy/lo)*.30+exp(-dy*dy/(w*w*3.))*(1.2+.8*sin(a*37.+i*9.));br+=q*tn*mix(vec3(1.,.50,.34),vec3(1.,.86,.70),exp(-ar))*smoothstep(0.,.08,ar)*(1.-smoothstep(1.3+1.4*h2,1.9+1.4*h2,ar));}
+ if(a<3.2)for(float i=0.;i<11.;i++){float h1=ha(i+1.),h2=ha(i+21.),an=h1*6.283,vit=.72+.55*h2;vec2 s=vec2(cos(an),sin(an))*(.25+1.35*sqrt(ha(i+41.)));float ar=max(a-.12*ha(i+61.),0.),y=17.*vG.y*vit*(1.-exp(-2.5*ar))-1.1*ar*ar;s*=.35+.75*min(1.,y/9.);float tt=dot(s-o.xz,d.xz)/A;vec3 p=o+d*tt;float dx=length(p.xz-s),dy=y-p.y,q=exp(-dx*dx/(w*w));float lo=2.8*exp(-ar*.8)+.15,tn=step(0.,dy)*exp(-dy/lo)*.30+exp(-dy*dy/(w*w*3.))*(1.2+.8*sin(a*37.+i*9.));br+=q*tn*mix(vec3(1.,.50,.34),vec3(1.,.86,.70),exp(-ar))*smoothstep(0.,.08,ar)*(1.-smoothstep(1.3+1.4*h2,1.9+1.4*h2,ar));}
  col+=br*5.*sqrt(ec)*(.35+.65*tr);
  // lueur autour du foyer
  {float tt=-B/A;vec3 p=o+d*tt;vec2 g=vec2(length(p.xz),p.y-1.6);float l=length(g);col+=vec3(1.,.40,.12)*feu*(.55*exp(-l*l*.10)+.12*exp(-l*.4))*smoothstep(R0,R0*.35,abs(g.x));}
@@ -172,12 +172,8 @@ void main(){vec2 p=vP;float y=p.y-.42*vL*.62,te=length((p-vec2(0.,.80+.26*vL))*v
   // dt: seconds since the previous frame; returns true if the match is visible and moving; this.cadence = useful frames per second
   maj(t, dt, ambiance, cam) {
     const z = cam.projectionMatrix.elements[5]/2.6, v = 1-lis(PRES*z, LOIN*z, Math.max(0, cam.position.distanceTo(CENTRE)/M-40)); this.cadence = 0; this.visible = this.racine.visible = v > .01 && this.fr.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).intersectsSphere(this.sph);
-    if (!this.calme) this.t = (this.t+Math.min(Math.max(dt || 0, 0), .25)*ALLURE)%DUREE; if (this.relance && !this.calme && this.t > CAPTURE+14 && this.t < CAPTURE+30) { this.t = 3; this.relance = false; } if (!this.visible) return false; cam.layers.enable(COUCHE); this.u.uT.value = this.t; this.joie(); this.u.uVoile.value = v; if (this.calme) return false; this.cadence = 30; return true;
+    if (!this.calme) this.t = (this.t+Math.min(Math.max(dt || 0, 0), .25)*ALLURE)%DUREE; if (!this.visible) return false; cam.layers.enable(COUCHE); this.u.uT.value = this.t; this.joie(); this.u.uVoile.value = v; if (this.calme) return false; this.cadence = 30; return true;
   }
   joie() { const j = [0, 0], t = this.t, f = (d, l) => lis(0, .6, d)*(1-lis(l*.5, l, d)); for (const [x, e] of BUTS) j[e] = Math.max(j[e], f(t-x, 5.5)); j[0] = Math.max(j[0], f(t-CAPTURE, 17)); let l = 0; if (t > CAPTURE && t < CAPTURE+5) for (const x of this.jetsT) { const a = t-x; l += lis(0, .05, a)*(1-lis(1.05, 1.95, a)); } this.uJoie.value.set(j[0], j[1], l/this.jetsT.length); }
-  // restart the capture sequence : the pink jets rise about 3.5 s later (s = seconds already played, for captures) ; nothing under reduced motion or on the lowest quality ; once the powder has cleared the match starts again from the beginning
-  declenche(s = 0) { if (this.calme || this.n < 1) return false; this.t = (CAPTURE-3.15+s+DUREE)%DUREE; this.relance = true; return true; }
-  // lower, slimmer and more spaced jets for the capture scene ; the normal match keeps its full-height columns
-  profil(scene) { const u = this.jetsM.material.uniforms; u.uJH.value = scene ? .55 : 1; u.uJL.value = scene ? .62 : 1; }
   dispose() { this.racine.removeFromParent(); for (const o of [...this.racine.children]) { o.geometry.dispose(); o.material.dispose(); } this.tex.dispose(); }
 }

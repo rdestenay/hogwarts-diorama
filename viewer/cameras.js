@@ -8,9 +8,8 @@ export async function camerasDonnees(poses) {
   ajoute(cor, 1); ajoute(tea, 2); for (const c in C) { const k = C[c]; if (!k.R || !k.C || !k.f || !k.W || !k.image) { delete C[c]; continue; } k.ambiance ??= amb?.[c]; k.label = camera(c); k.groupe = GROUPES[k.image.split('/').find(x => x !== '..')] ?? GROUPE_AUTRE; }
   return C;
 }
-// Thumbnail grid in ORDRE order; the name stays as tooltip and for screen readers. Thumbnails are film stills (black bars removed), loaded only when the list opens.
-export function listeCameras(C, hote, choisit) {
-  hote.replaceChildren(); for (const c of ORDRE) { if (!C[c]) continue; const nom = C[c].label ?? camera(c), b = document.createElement('button'), i = new Image(224, 126); b.className = 'vig'; b.dataset.c = c; b.title = nom; b.setAttribute('aria-label', nom); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.src = `thumbnails/${c}.webp`; b.append(i); b.onclick = () => choisit(c); hote.append(b); }
+export function listeCameras(C, hote, choisit) {          // thumbnail grid, in the order of ORDRE; the name stays as a tooltip and for screen readers
+  hote.replaceChildren(); for (const c of ORDRE) { if (!C[c] && c !== 'cabane') continue; const nom = C[c]?.label ?? camera(c), b = document.createElement('button'), i = new Image(224, 126); b.className = 'vig'; b.dataset.c = c; b.title = nom; b.setAttribute('aria-label', nom); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.src = `thumbnails/${c}.webp`; b.append(i); b.onclick = () => choisit(c); hote.append(b); }          // thumbnails rendered by our model (outils/vignettes.sh), loaded only when the list is open
 }
 // black bars of the film (top and bottom, same height): removed from the overlay
 export const imageFilm = k => k.film ?? (k.image ? '/editeur_chateau/' + k.image : '');

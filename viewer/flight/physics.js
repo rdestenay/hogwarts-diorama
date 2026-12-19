@@ -1,5 +1,5 @@
 // Owl flight: free space, steering, sliding along obstacles, following camera. No three.js and no page, so it can be tried on its own (essais/). Lengths in meters (293 = 1 castle unit), angles in radians; lacet 0 = toward +z.
-export const K = 293, LAC = -.453*K, RAYON = .65, CENTRE = [150, -115], BORD = 900, FOND = 140, PLAFOND = 105;
+export const K = 293, LAC = -.453*K, RAYON = .8, CENTRE = [150, -115], BORD = 900, FOND = 140, PLAFOND = 105;
 const va = (x, a, b) => x < a ? a : x > b ? b : x, vers = (a, b, v, dt) => a+(b-a)*(1-Math.exp(-v*dt)), ang = a => Math.atan2(Math.sin(a), Math.cos(a)), liss = x => (x = va(x, 0, 1), x*x*(3-2*x));
 export class Espace {
   // z: decompressed obstacles.bin (grille.py)
@@ -31,8 +31,7 @@ export class Espace {
   pente(x, y, z, r, e) { const d = .4, g = this.g, f = (a, b, c) => this.libre(a, b, c, r, e); g[0] = f(x+d, y, z)-f(x-d, y, z); g[1] = f(x, y+d, z)-f(x, y-d, z); g[2] = f(x, y, z+d)-f(x, y, z-d); const l = Math.hypot(g[0], g[1], g[2]); if (l > 1e-5) { g[0] /= l; g[1] /= l; g[2] /= l; } return l; }
 }
 // offsets tried when the route is blocked: the smallest first
-// Fine steps (0.06 rad, 0.12) let her thread openings barely wider than her wingspan, such as narrow arcades.
-const ESSAIS = []; for (const b of [0, .12, -.12, .3, -.3, .7, -.55, 1.15]) for (const a of [0, .06, .12, .22, .45, .7, 1, 1.4, 1.9, 2.5, 3.1]) for (const s of a ? [1, -1] : [1]) if (a || b) ESSAIS.push([a*s, b, a+Math.abs(b)*(b > 0 ? 1.1 : 1.35)]); ESSAIS.sort((a, b) => a[2]-b[2]);
+const ESSAIS = []; for (const b of [0, .3, -.3, .7, -.55, 1.15]) for (const a of [0, .22, .45, .7, 1, 1.4, 1.9, 2.5, 3.1]) for (const s of a ? [1, -1] : [1]) if (a || b) ESSAIS.push([a*s, b, a+Math.abs(b)*(b > 0 ? 1.1 : 1.35)]); ESSAIS.sort((a, b) => a[2]-b[2]);
 // speed: slow glide when doing nothing; each wingbeat gives a forward impulse, which gradually fades (half-life DEMI seconds)
 export const CROISIERE = 8, VMAX = 30, IMPULSION = 2.75, DEMI = 2.5, PORTEE = 17;
 export class Vol {
@@ -72,7 +71,7 @@ export class Vol {
   }
 }
 // Camera: behind and a little above, with lag; never inside a wall, it moves closer instead
-export const CAM = { r: .58, e: .1 };
+export const CAM = { r: .72, e: .1 };
 export class Suiveuse {
   constructor(E) { this.E = E; this.p = [0, 0, 0]; this.c = [0, 0, 0]; this.recul = 5.6; this.haut = 2; this.l = 0; this.t = 0; this.k = 1; this.rou = 0; }
   pose(o) { this.l = o.lacet; this.t = o.tangage; this.k = 1; this.y = o.p[1]; this.rou = 0; this.maj(o, 0); return this; }

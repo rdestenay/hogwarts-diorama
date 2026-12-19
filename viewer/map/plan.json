@@ -7,10 +7,10 @@
  "hauteur": 2320,
  "metres_par_unite": 0.293,
  "note": "projection orthogonale, nord en haut ; u=(x-x0)/(x1-x0), v=(z-z0)/(z1-z0)",
- "nb_hachures": 526,
+ "nb_hachures": 519,
  "arbres": 3478,
  "ponts_px": 13299,
- "nb_batiments": 170,
+ "nb_batiments": 169,
  "pistes": [
   {
    "nom": "A : lisi\u00e8re, c\u00f4t\u00e9 stade -> grand logis cr\u00e9nel\u00e9",

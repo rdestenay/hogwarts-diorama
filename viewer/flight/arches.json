@@ -2,33 +2,6 @@
 {
 "id": 1,
 "centre": [
-37.3,
--108.9,
--368.5
-],
-"entree": [
-37.2,
--108.9,
--368.2
-],
-"sortie": [
-37.5,
--108.9,
--368.8
-],
-"lacet": 2.678,
-"longueur": 0.6,
-"largeur": 0.8,
-"hauteur": 7.5,
-"marge": 0.6,
-"place_avant": 8.2,
-"place_apres": 3.5,
-"cases": 44,
-"ouvrage": "quidditch/tribune_lac_viaduc"
-},
-{
-"id": 2,
-"centre": [
 26.7,
 -112.6,
 -354.0
@@ -47,14 +20,14 @@
 "longueur": 2.3,
 "largeur": 6.0,
 "hauteur": 7.5,
-"marge": 2.05,
+"marge": 1.9,
 "place_avant": 24.0,
-"place_apres": 3.8,
+"place_apres": 3.2,
 "cases": 340,
 "ouvrage": "quidditch/tribune_lac_viaduc"
 },
 {
-"id": 3,
+"id": 2,
 "centre": [
 19.7,
 -112.4,
@@ -74,14 +47,14 @@
 "longueur": 1.5,
 "largeur": 6.0,
 "hauteur": 8.0,
-"marge": 2.34,
+"marge": 2.19,
 "place_avant": 24.0,
 "place_apres": 6.2,
 "cases": 241,
 "ouvrage": "quidditch/tribune_lac_viaduc"
 },
 {
-"id": 4,
+"id": 3,
 "centre": [
 22.0,
 -109.0,
@@ -101,14 +74,14 @@
 "longueur": 0.7,
 "largeur": 0.5,
 "hauteur": 7.5,
-"marge": 0.6,
-"place_avant": 12.0,
-"place_apres": 17.0,
+"marge": 0.45,
+"place_avant": 3.2,
+"place_apres": 7.5,
 "cases": 35,
 "ouvrage": "quidditch/tribune_lac_charpente"
 },
 {
-"id": 5,
+"id": 4,
 "centre": [
 21.5,
 -109.0,
@@ -128,14 +101,14 @@
 "longueur": 0.5,
 "largeur": 0.5,
 "hauteur": 7.5,
-"marge": 0.59,
-"place_avant": 12.2,
-"place_apres": 8.8,
+"marge": 0.44,
+"place_avant": 10.0,
+"place_apres": 5.5,
 "cases": 45,
 "ouvrage": "quidditch/tribune_lac_viaduc"
 },
 {
-"id": 6,
+"id": 5,
 "centre": [
 18.8,
 -112.2,
@@ -155,14 +128,14 @@
 "longueur": 0.9,
 "largeur": 6.0,
 "hauteur": 7.0,
-"marge": 2.72,
+"marge": 2.66,
 "place_avant": 24.0,
 "place_apres": 5.2,
 "cases": 147,
 "ouvrage": "quidditch/tribune_lac_viaduc"
 },
 {
-"id": 7,
+"id": 6,
 "centre": [
 50.3,
 -64.8,
@@ -182,14 +155,14 @@
 "longueur": 23.0,
 "largeur": 0.0,
 "hauteur": 0.0,
-"marge": 2.28,
+"marge": 2.13,
 "place_avant": 24.0,
-"place_apres": 24.0,
+"place_apres": 23.8,
 "cases": 28,
 "ouvrage": "cloitre/mur droit sous le jardin entre X4 et B2"
 },
 {
-"id": 8,
+"id": 7,
 "centre": [
 103.2,
 -101.7,
@@ -209,14 +182,14 @@
 "longueur": 0.6,
 "largeur": 0.9,
 "hauteur": 7.5,
-"marge": 2.04,
-"place_avant": 13.0,
+"marge": 1.89,
+"place_avant": 12.8,
 "place_apres": 24.0,
 "cases": 40,
 "ouvrage": "quidditch/anneaux"
 },
 {
-"id": 9,
+"id": 8,
 "centre": [
 104.9,
 -5.9,
@@ -236,41 +209,14 @@
 "longueur": 28.5,
 "largeur": 0.0,
 "hauteur": 0.0,
-"marge": 1.55,
+"marge": 1.4,
 "place_avant": 24.0,
 "place_apres": 24.0,
 "cases": 33,
 "ouvrage": "tour_nord/grosse tour nord, galerie cr\u00e9nel\u00e9e"
 },
 {
-"id": 10,
-"centre": [
-87.3,
--41.7,
--91.9
-],
-"entree": [
-85.8,
--41.7,
--132.4
-],
-"sortie": [
-85.8,
--41.7,
--82.9
-],
-"lacet": 0.0,
-"longueur": 49.5,
-"largeur": 0.0,
-"hauteur": 0.0,
-"marge": 1.79,
-"place_avant": 24.0,
-"place_apres": 20.2,
-"cases": 23,
-"ouvrage": "donjon_central/tourelle ronde cr\u00e9nel\u00e9e"
-},
-{
-"id": 11,
+"id": 9,
 "centre": [
 133.5,
 -107.5,
@@ -290,14 +236,14 @@
 "longueur": 7.5,
 "largeur": 0.5,
 "hauteur": 1.5,
-"marge": 0.6,
-"place_avant": 21.0,
-"place_apres": 11.5,
+"marge": 0.45,
+"place_avant": 19.0,
+"place_apres": 9.5,
 "cases": 51,
 "ouvrage": "quidditch/abris"
 },
 {
-"id": 12,
+"id": 10,
 "centre": [
 111.5,
 -38.1,
@@ -317,14 +263,14 @@
 "longueur": 6.2,
 "largeur": 5.6,
 "hauteur": 4.5,
-"marge": 0.84,
+"marge": 0.69,
 "place_avant": 24.0,
 "place_apres": 24.0,
 "cases": 467,
 "ouvrage": "tour_nord/aile en arc"
 },
 {
-"id": 13,
+"id": 11,
 "centre": [
 114.2,
 -50.4,
@@ -344,14 +290,14 @@
 "longueur": 6.9,
 "largeur": 4.3,
 "hauteur": 8.5,
-"marge": 1.82,
+"marge": 1.67,
 "place_avant": 24.0,
-"place_apres": 24.0,
+"place_apres": 15.8,
 "cases": 1446,
 "ouvrage": "tour_nord/aile en arc"
 },
 {
-"id": 14,
+"id": 12,
 "centre": [
 114.3,
 -38.1,
@@ -371,14 +317,14 @@
 "longueur": 7.3,
 "largeur": 5.8,
 "hauteur": 5.0,
-"marge": 0.8,
+"marge": 0.65,
 "place_avant": 24.0,
 "place_apres": 24.0,
 "cases": 912,
 "ouvrage": "tour_nord/aile en arc"
 },
 {
-"id": 15,
+"id": 13,
 "centre": [
 119.2,
 -38.1,
@@ -398,14 +344,14 @@
 "longueur": 7.2,
 "largeur": 5.9,
 "hauteur": 5.0,
-"marge": 0.79,
+"marge": 0.64,
 "place_avant": 24.0,
 "place_apres": 24.0,
 "cases": 920,
 "ouvrage": "tour_nord/aile en arc"
 },
 {
-"id": 16,
+"id": 14,
 "centre": [
 119.0,
 -50.4,
@@ -425,14 +371,14 @@
 "longueur": 6.9,
 "largeur": 4.2,
 "hauteur": 8.0,
-"marge": 1.82,
+"marge": 1.67,
 "place_avant": 24.0,
 "place_apres": 24.0,
 "cases": 1399,
 "ouvrage": "tour_nord/aile en arc"
 },
 {
-"id": 17,
+"id": 15,
 "centre": [
 126.3,
 -38.1,
@@ -452,14 +398,14 @@
 "longueur": 6.9,
 "largeur": 6.3,
 "hauteur": 5.0,
-"marge": 0.79,
-"place_avant": 21.5,
+"marge": 0.64,
+"place_avant": 21.2,
 "place_apres": 24.0,
 "cases": 873,
 "ouvrage": "tour_nord/aile en arc"
 },
 {
-"id": 18,
+"id": 16,
 "centre": [
 126.1,
 -50.4,
@@ -479,14 +425,14 @@
 "longueur": 6.9,
 "largeur": 4.8,
 "hauteur": 8.5,
-"marge": 1.82,
-"place_avant": 10.0,
+"marge": 1.67,
+"place_avant": 6.2,
 "place_apres": 24.0,
 "cases": 1403,
 "ouvrage": "tour_nord/aile en arc"
 },
 {
-"id": 19,
+"id": 17,
 "centre": [
 135.0,
 -49.8,
@@ -506,41 +452,41 @@
 "longueur": 6.9,
 "largeur": 4.4,
 "hauteur": 8.0,
-"marge": 1.56,
-"place_avant": 5.5,
+"marge": 1.41,
+"place_avant": 5.0,
 "place_apres": 24.0,
 "cases": 1216,
 "ouvrage": "tour_nord/aile en arc"
 },
 {
-"id": 20,
+"id": 18,
 "centre": [
 122.8,
 -44.0,
 -120.1
 ],
 "entree": [
-121.5,
--43.2,
+121.8,
+-43.5,
 -123.4
 ],
 "sortie": [
-121.2,
--43.6,
+121.4,
+-43.9,
 -119.5
 ],
 "lacet": -0.088,
 "longueur": 3.9,
 "largeur": 2.4,
 "hauteur": 4.0,
-"marge": 1.53,
+"marge": 1.4,
 "place_avant": 24.0,
-"place_apres": 10.5,
+"place_apres": 8.8,
 "cases": 89,
 "ouvrage": "allees/grands arbres"
 },
 {
-"id": 21,
+"id": 19,
 "centre": [
 124.8,
 -3.4,
@@ -560,41 +506,14 @@
 "longueur": 24.0,
 "largeur": 0.0,
 "hauteur": 0.0,
-"marge": 2.53,
+"marge": 2.38,
 "place_avant": 24.0,
 "place_apres": 24.0,
 "cases": 27,
 "ouvrage": "tours_centrales/tour ronde : galeries de m\u00e2chicoulis"
 },
 {
-"id": 22,
-"centre": [
-133.0,
--46.2,
--34.1
-],
-"entree": [
-121.0,
--45.2,
--35.0
-],
-"sortie": [
-140.6,
--45.2,
--31.1
-],
-"lacet": 1.374,
-"longueur": 20.0,
-"largeur": 0.0,
-"hauteur": 0.0,
-"marge": 1.25,
-"place_avant": 3.5,
-"place_apres": 19.2,
-"cases": 23,
-"ouvrage": "allees/all\u00e9es pav\u00e9es"
-},
-{
-"id": 23,
+"id": 20,
 "centre": [
 105.8,
 -124.2,
@@ -614,14 +533,14 @@
 "longueur": 2.5,
 "largeur": 3.9,
 "hauteur": 2.0,
-"marge": 1.29,
+"marge": 1.14,
 "place_avant": 24.0,
-"place_apres": 11.2,
+"place_apres": 10.8,
 "cases": 45,
 "ouvrage": "cours_de_vol/tilleuls taill\u00e9s"
 },
 {
-"id": 24,
+"id": 21,
 "centre": [
 137.8,
 -106.9,
@@ -641,14 +560,14 @@
 "longueur": 0.9,
 "largeur": 5.4,
 "hauteur": 4.5,
-"marge": 1.85,
-"place_avant": 5.2,
-"place_apres": 7.2,
+"marge": 1.7,
+"place_avant": 5.0,
+"place_apres": 6.8,
 "cases": 211,
 "ouvrage": "quidditch/couloir_joueurs"
 },
 {
-"id": 25,
+"id": 22,
 "centre": [
 151.6,
 -90.4,
@@ -668,41 +587,41 @@
 "longueur": 1.6,
 "largeur": 1.6,
 "hauteur": 2.5,
-"marge": 1.53,
+"marge": 1.38,
 "place_avant": 24.0,
-"place_apres": 7.8,
+"place_apres": 6.5,
 "cases": 27,
 "ouvrage": "quidditch/entree_stade"
 },
 {
-"id": 26,
+"id": 23,
 "centre": [
 152.2,
 -91.8,
 -290.2
 ],
 "entree": [
-150.8,
+150.7,
 -91.8,
--291.1
+-290.4
 ],
 "sortie": [
-153.6,
+153.4,
 -91.5,
--290.4
+-289.7
 ],
 "lacet": 1.324,
 "longueur": 2.8,
 "largeur": 3.1,
 "hauteur": 1.5,
-"marge": 0.51,
-"place_avant": 4.0,
+"marge": 0.44,
+"place_avant": 3.5,
 "place_apres": 24.0,
 "cases": 49,
 "ouvrage": "quidditch/entree_stade"
 },
 {
-"id": 27,
+"id": 24,
 "centre": [
 150.0,
 -90.4,
@@ -722,14 +641,14 @@
 "longueur": 1.0,
 "largeur": 1.5,
 "hauteur": 2.0,
-"marge": 1.27,
-"place_avant": 4.2,
+"marge": 1.12,
+"place_avant": 3.8,
 "place_apres": 24.0,
 "cases": 21,
 "ouvrage": "quidditch/entree_stade"
 },
 {
-"id": 28,
+"id": 25,
 "centre": [
 135.1,
 -38.1,
@@ -749,14 +668,14 @@
 "longueur": 7.2,
 "largeur": 5.7,
 "hauteur": 5.0,
-"marge": 0.79,
-"place_avant": 22.2,
+"marge": 0.64,
+"place_avant": 22.0,
 "place_apres": 24.0,
 "cases": 912,
 "ouvrage": "tour_nord/aile en arc"
 },
 {
-"id": 29,
+"id": 26,
 "centre": [
 146.2,
 -44.3,
@@ -776,14 +695,14 @@
 "longueur": 3.3,
 "largeur": 2.2,
 "hauteur": 3.5,
-"marge": 1.05,
+"marge": 0.9,
 "place_avant": 24.0,
 "place_apres": 3.0,
 "cases": 82,
 "ouvrage": "allees/grands arbres"
 },
 {
-"id": 30,
+"id": 27,
 "centre": [
 146.1,
 -44.8,
@@ -803,14 +722,14 @@
 "longueur": 14.5,
 "largeur": 0.0,
 "hauteur": 0.0,
-"marge": 1.78,
-"place_avant": 15.0,
-"place_apres": 5.2,
+"marge": 1.63,
+"place_avant": 14.8,
+"place_apres": 4.8,
 "cases": 26,
 "ouvrage": "cour_astronomie/cour d'astronomie : pavage"
 },
 {
-"id": 31,
+"id": 28,
 "centre": [
 153.7,
 -10.9,
@@ -830,41 +749,41 @@
 "longueur": 4.4,
 "largeur": 4.5,
 "hauteur": 3.0,
-"marge": 2.79,
+"marge": 2.64,
 "place_avant": 24.0,
 "place_apres": 24.0,
 "cases": 320,
 "ouvrage": "tours_centrales/pont-galerie"
 },
 {
-"id": 32,
+"id": 29,
 "centre": [
-170.3,
--45.0,
--203.1
+171.6,
+-45.7,
+-202.9
 ],
 "entree": [
-169.8,
--46.5,
--200.8
+170.7,
+-47.3,
+-200.0
 ],
 "sortie": [
-170.9,
--46.5,
+172.2,
+-47.3,
 -205.6
 ],
-"lacet": 2.909,
-"longueur": 5.0,
-"largeur": 2.3,
-"hauteur": 0.5,
-"marge": 2.04,
+"lacet": 2.873,
+"longueur": 5.8,
+"largeur": 4.2,
+"hauteur": 2.5,
+"marge": 2.64,
 "place_avant": 24.0,
 "place_apres": 24.0,
-"cases": 42,
+"cases": 250,
 "ouvrage": "donjon_est/pont cr\u00e9nel\u00e9"
 },
 {
-"id": 33,
+"id": 30,
 "centre": [
 172.6,
 -44.6,
@@ -872,134 +791,53 @@
 ],
 "entree": [
 173.5,
--45.0,
+-45.2,
 -133.2
 ],
 "sortie": [
 174.6,
--43.8,
+-44.0,
 -129.7
 ],
 "lacet": 0.314,
 "longueur": 3.8,
 "largeur": 3.2,
 "hauteur": 4.5,
-"marge": 1.79,
-"place_avant": 14.2,
-"place_apres": 20.0,
+"marge": 1.67,
+"place_avant": 12.8,
+"place_apres": 19.8,
 "cases": 142,
 "ouvrage": "allees/grands arbres"
 },
 {
-"id": 34,
+"id": 31,
 "centre": [
-167.1,
--45.8,
--97.8
+184.0,
+-92.1,
+98.8
 ],
 "entree": [
-164.8,
--44.9,
--96.8
+180.7,
+-92.1,
+91.1
 ],
 "sortie": [
-168.2,
--46.3,
--98.5
+190.4,
+-92.1,
+105.7
 ],
-"lacet": 2.04,
-"longueur": 4.1,
-"largeur": 3.4,
-"hauteur": 3.5,
-"marge": 0.84,
-"place_avant": 8.8,
-"place_apres": 3.2,
-"cases": 150,
-"ouvrage": "allees/grands arbres"
-},
-{
-"id": 35,
-"centre": [
-180.5,
--45.4,
-17.5
-],
-"entree": [
-160.2,
--44.7,
-23.1
-],
-"sortie": [
-187.1,
--44.7,
-17.7
-],
-"lacet": 1.767,
-"longueur": 27.5,
-"largeur": 0.0,
-"hauteur": 0.0,
-"marge": 1.76,
-"place_avant": 24.0,
-"place_apres": 11.0,
-"cases": 23,
-"ouvrage": "sud/galerie vitr\u00e9e sur la falaise"
-},
-{
-"id": 36,
-"centre": [
-172.4,
--96.6,
-93.8
-],
-"entree": [
-160.2,
--95.3,
-92.3
-],
-"sortie": [
-184.2,
--95.3,
-92.3
-],
-"lacet": 1.571,
-"longueur": 24.0,
-"largeur": 0.0,
-"hauteur": 0.0,
-"marge": 1.49,
-"place_avant": 3.5,
-"place_apres": 22.2,
-"cases": 34,
-"ouvrage": "sud/porterie aux deux arches"
-},
-{
-"id": 37,
-"centre": [
-185.2,
--91.6,
-102.0
-],
-"entree": [
-186.7,
--91.6,
-93.5
-],
-"sortie": [
-186.7,
--91.6,
-111.0
-],
-"lacet": 0.0,
+"lacet": 0.589,
 "longueur": 17.5,
 "largeur": 0.0,
 "hauteur": 0.0,
-"marge": 2.54,
-"place_avant": 11.8,
+"marge": 1.89,
+"place_avant": 9.5,
 "place_apres": 24.0,
-"cases": 23,
+"cases": 24,
 "ouvrage": "sud/grande tour ronde de la porterie"
 },
 {
-"id": 38,
+"id": 32,
 "centre": [
 207.5,
 -54.6,
@@ -1008,52 +846,25 @@
 "entree": [
 205.8,
 -54.4,
--49.1
+-48.9
 ],
 "sortie": [
 208.7,
 -54.7,
--48.2
+-47.9
 ],
 "lacet": 1.253,
 "longueur": 3.1,
 "largeur": 1.3,
 "hauteur": 1.5,
-"marge": 0.59,
-"place_avant": 5.5,
+"marge": 0.45,
+"place_avant": 3.5,
 "place_apres": 24.0,
 "cases": 21,
 "ouvrage": "village/galerie aux lanternes"
 },
 {
-"id": 39,
-"centre": [
-203.4,
--51.3,
-14.0
-],
-"entree": [
-202.9,
--51.3,
-15.3
-],
-"sortie": [
-203.8,
--51.2,
-12.8
-],
-"lacet": 2.809,
-"longueur": 2.7,
-"largeur": 1.9,
-"hauteur": 2.5,
-"marge": 0.6,
-"place_avant": 24.0,
-"place_apres": 3.2,
-"cases": 38,
-"ouvrage": "sud/porte fortifi\u00e9e"
-},
-{
-"id": 40,
+"id": 33,
 "centre": [
 230.9,
 -41.1,
@@ -1073,68 +884,14 @@
 "longueur": 8.3,
 "largeur": 4.2,
 "hauteur": 7.0,
-"marge": 0.84,
+"marge": 0.69,
 "place_avant": 24.0,
 "place_apres": 24.0,
 "cases": 718,
 "ouvrage": "donjon_est/porte ouest de la cour"
 },
 {
-"id": 41,
-"centre": [
-251.1,
--47.6,
--119.4
-],
-"entree": [
-249.4,
--44.0,
--120.6
-],
-"sortie": [
-250.9,
--47.7,
--120.9
-],
-"lacet": 1.783,
-"longueur": 4.0,
-"largeur": 4.0,
-"hauteur": 8.5,
-"marge": 1.54,
-"place_avant": 16.0,
-"place_apres": 3.8,
-"cases": 61,
-"ouvrage": "donjon_est/beffroi : f\u00fbt"
-},
-{
-"id": 42,
-"centre": [
-251.7,
--41.2,
--118.0
-],
-"entree": [
-250.5,
--41.4,
--117.2
-],
-"sortie": [
-253.0,
--40.9,
--118.9
-],
-"lacet": 2.18,
-"longueur": 3.0,
-"largeur": 4.1,
-"hauteur": 4.0,
-"marge": 0.35,
-"place_avant": 5.8,
-"place_apres": 22.8,
-"cases": 46,
-"ouvrage": "donjon_est/beffroi : f\u00fbt"
-},
-{
-"id": 43,
+"id": 34,
 "centre": [
 239.8,
 -58.6,
@@ -1154,41 +911,14 @@
 "longueur": 3.1,
 "largeur": 1.9,
 "hauteur": 1.5,
-"marge": 0.6,
-"place_avant": 5.2,
-"place_apres": 4.5,
+"marge": 0.45,
+"place_avant": 5.0,
+"place_apres": 4.2,
 "cases": 31,
 "ouvrage": "village/porche de la cour haute"
 },
 {
-"id": 44,
-"centre": [
-269.5,
--43.3,
--186.7
-],
-"entree": [
-268.2,
--43.8,
--186.2
-],
-"sortie": [
-270.3,
--43.9,
--187.8
-],
-"lacet": 2.218,
-"longueur": 2.6,
-"largeur": 2.9,
-"hauteur": 3.0,
-"marge": 0.35,
-"place_avant": 24.0,
-"place_apres": 5.2,
-"cases": 43,
-"ouvrage": "donjon_est/galerie haute vers le pavillon"
-},
-{
-"id": 45,
+"id": 35,
 "centre": [
 258.9,
 -44.5,
@@ -1208,91 +938,64 @@
 "longueur": 0.6,
 "largeur": 1.6,
 "hauteur": 8.5,
-"marge": 1.99,
-"place_avant": 5.0,
-"place_apres": 6.0,
+"marge": 1.84,
+"place_avant": 4.5,
+"place_apres": 5.8,
 "cases": 40,
 "ouvrage": "donjon_est/statue ail\u00e9e"
 },
 {
-"id": 46,
+"id": 36,
 "centre": [
-301.4,
+301.6,
 -48.5,
--130.6
+-130.4
 ],
 "entree": [
-300.8,
+301.1,
 -48.6,
--131.3
+-131.0
 ],
 "sortie": [
 302.0,
 -48.8,
--130.0
+-129.9
 ],
-"lacet": 0.751,
-"longueur": 1.8,
-"largeur": 1.6,
+"lacet": 0.674,
+"longueur": 1.5,
+"largeur": 2.0,
 "hauteur": 5.5,
-"marge": 0.84,
+"marge": 0.69,
 "place_avant": 3.0,
-"place_apres": 15.0,
-"cases": 106,
+"place_apres": 9.8,
+"cases": 86,
 "ouvrage": "donjon_est/grande arche ruin\u00e9e"
 },
 {
-"id": 47,
+"id": 37,
 "centre": [
-294.3,
--46.1,
--127.7
+292.9,
+-45.6,
+-126.3
 ],
 "entree": [
-279.6,
--46.1,
--113.4
+279.8,
+-45.1,
+-113.2
 ],
 "sortie": [
-311.8,
--46.1,
--145.5
+312.0,
+-45.1,
+-145.4
 ],
 "lacet": 2.356,
 "longueur": 45.5,
 "largeur": 0.0,
 "hauteur": 0.0,
-"marge": 0.84,
+"marge": 0.93,
 "place_avant": 24.0,
-"place_apres": 11.8,
-"cases": 58,
+"place_apres": 12.5,
+"cases": 50,
 "ouvrage": "donjon_est/grande arche ruin\u00e9e"
-},
-{
-"id": 48,
-"centre": [
-329.2,
--64.3,
--51.1
-],
-"entree": [
-330.7,
--64.0,
--61.1
-],
-"sortie": [
-330.7,
--64.0,
--41.6
-],
-"lacet": 0.0,
-"longueur": 19.5,
-"largeur": 0.0,
-"hauteur": 0.0,
-"marge": 1.78,
-"place_avant": 20.2,
-"place_apres": 24.0,
-"cases": 31,
-"ouvrage": "chatelet/ch\u00e2telet : corps de passage"
 }
 ]

@@ -1,0 +1,132 @@
+[
+{
+"nom": "R036 V1T1",
+"centre": [
+111.77,
+-38.55,
+-166.57
+],
+"lacet": 1.9199,
+"longueur": 2.5
+},
+{
+"nom": "R036 V1T2",
+"centre": [
+117.27,
+-38.23,
+-156.79
+],
+"lacet": 2.1817,
+"longueur": 2.5
+},
+{
+"nom": "R036 V1T3",
+"centre": [
+124.81,
+-50.59,
+-151.14
+],
+"lacet": 2.2689,
+"longueur": 2.5
+},
+{
+"nom": "R036 V2T1",
+"centre": [
+261.15,
+-38.4,
+-140.9
+],
+"lacet": 0.6283,
+"longueur": 2.5
+},
+{
+"nom": "R036 V2T2",
+"centre": [
+252.13,
+-38.54,
+-136.09
+],
+"lacet": 0.6981,
+"longueur": 2.5
+},
+{
+"nom": "R036 V3T1",
+"centre": [
+167.32,
+-51.75,
+-206.59
+],
+"lacet": 2.9671,
+"longueur": 2.5
+},
+{
+"nom": "quidditch/tribune_lac_viaduc (recensement d'avant)",
+"centre": [
+37.3,
+-108.9,
+-368.5
+],
+"lacet": 2.678,
+"longueur": 0.6
+},
+{
+"nom": "quidditch/tribune_lac_charpente (recensement d'avant)",
+"centre": [
+22.0,
+-109.0,
+-318.5
+],
+"lacet": 0.0,
+"longueur": 0.7
+},
+{
+"nom": "quidditch/anneaux (recensement d'avant)",
+"centre": [
+103.2,
+-101.7,
+-377.6
+],
+"lacet": 2.634,
+"longueur": 0.6
+},
+{
+"nom": "tour_nord/aile en arc (recensement d'avant)",
+"centre": [
+114.2,
+-50.4,
+-169.0
+],
+"lacet": 1.934,
+"longueur": 6.9
+},
+{
+"nom": "tour_nord/aile en arc (recensement d'avant)",
+"centre": [
+119.0,
+-50.4,
+-159.6
+],
+"lacet": 2.254,
+"longueur": 6.9
+},
+{
+"nom": "tour_nord/aile en arc (recensement d'avant)",
+"centre": [
+126.1,
+-50.4,
+-151.9
+],
+"lacet": 2.473,
+"longueur": 6.9
+},
+{
+"nom": "quidditch/couloir_joueurs (recensement d'avant)",
+"centre": [
+137.8,
+-106.9,
+-309.9
+],
+"lacet": 1.739,
+"longueur": 0.9
+}
+]

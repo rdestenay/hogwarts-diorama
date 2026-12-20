@@ -9,9 +9,11 @@ import { LISIERE, TOITS } from './magic/places.js';
 import { BOSQUET } from './magic/paths.js';
 import { Phenix } from './magic/phoenix.js';
 import { Calamar } from './magic/squid.js';
+import { Sirenes } from './magic/mermaids.js';
 import { Chouettes } from './magic/owls.js';
 import { Patronus } from './magic/patronus.js';
 import { Fumee } from './magic/smoke.js';
+import { Araignees, SANS as SANS_ARAIGNEES } from './magic/spiders.js';
 export { VITRES, enchante } from './magic/windows.js';
 export const COUCHE = 3;
 const VOL = new THREE.Vector3(.5425, -.05, -.702);          // the aviary
@@ -43,8 +45,9 @@ export class Magie {
     this.n = opts.qualite ?? 1; this.sol = opts.sol ?? null; this.calme = opts.calme ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches); this.racine = new THREE.Group(); this.racine.name = 'magie'; this.racine.matrixWorldAutoUpdate = false; scene.add(this.racine); this.e = {}; this.fr = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.cadence = 0; this.t1 = G.uMT.value; this.graine = opts.graine ?? 1; this.actif = {};
     this.uDir = f1(0);
     this.avant = R => { const t = R.getRenderTarget(); G.uPix.value = t ? t.height : R.domElement.height; };          // actual height of the current frame: points keep their size when the resolution changes
-    this.barques(); this.Fu = new Fumee(this); this.Ch = new Chouettes(this); this.lucioles(); this.Pa = new Patronus(this); this.Ph = new Phenix(this); this.Cal = new Calamar(this); this.qualite(this.n);
+    this.barques(); this.Fu = new Fumee(this); this.Ch = new Chouettes(this); this.lucioles(); this.Pa = new Patronus(this); this.Ph = new Phenix(this); this.Cal = new Calamar(this); this.Si = new Sirenes(this); this.qualite(this.n);
     this.Cal.place(CALAMAR_ICI, 2.8, Math.atan2(CALAMAR_ICI[0]-CAM0[0], CALAMAR_ICI[1]-CAM0[1]));
+    if (!SANS_ARAIGNEES) this.Ar = new Araignees(this);          /* Aragog and the acromantulas (magie/araignees.js) : own visibility and rare movements */
   }
   // c, r: bounding sphere; loin: distance (in units) beyond which the effect is no longer visible; ips: useful frame rate
   pose(nom, o, c, r, loin, ips, ordre) { o.frustumCulled = false; o.matrixAutoUpdate = false; o.layers.set(COUCHE); o.renderOrder = ordre; o.visible = false; o.raycast = () => {}; o.name = 'magie_' + nom; o.onBeforeRender = this.avant; (this.e[nom] ??= { o: [], s: new THREE.Sphere(c, r), loin, ips }).o.push(o); this.racine.add(o); }
@@ -92,11 +95,11 @@ else{c=vec3(1.9,.92,.30)*(.55+.35*aR.x)*uNuit;no=.11;hl=.9;mi=1.9;}
     const av = t-this.t1, dm = Math.min(.3, Math.max(0, av)), vif = av > 0 && av < .11; this.t1 = t;
     G.uMT.value = this.calme ? 40 : t; this.cam = cam; cam.layers.enable(COUCHE); this.fr.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const zoom = cam.projectionMatrix.elements[5]/2.6, n = this.n, nuit = U.uNuit.value, y = U.uSoleil.value.y, sa = U.uSaison.value, matin = (amb?.heure ?? 12)%24 < 12, aube = G.uAube.value = lis(-.2, .02, y)*lis(.36, .10, y)*(matin ? 1 : .35); this.uDir.value = lis(-.02, .12, y)*(1-.8*U.uCouvert.value);
     const mo = this.moment = ['dawn', 'day', 'dusk', 'night'].includes(amb?.moment) ? amb.moment : nuit > .6 ? 'night' : y < .17 ? matin ? 'dawn' : 'dusk' : 'day'; this.uLan.value = { dawn: .7, day: 0, dusk: .85, night: 1 }[mo];
-    const a = this.actif, calme = this.calme; a.calamar = a.calamarEau = GEL.value < .9; a.barques = a.patronus = a.phenix = a.chouettes = true; a.fumees = !calme; a.lucioles = n > 0 && (nuit > .05 || this.e.lucioles.s.center.distanceTo(cam.position) < .7);
+    const a = this.actif, calme = this.calme; a.calamar = a.calamarEau = GEL.value < .9; this.Si.maj(G.uMT.value, cam); a.barques = a.patronus = a.phenix = a.chouettes = true; a.fumees = !calme; a.lucioles = n > 0 && (nuit > .05 || this.e.lucioles.s.center.distanceTo(cam.position) < .7);
     this.Fu.maj(calme ? 0 : dm, nuit, sa); const vole = this.Ph.maj(calme ? 0 : dm, mo, nuit), enVol = this.Ch.maj(dm, mo, vif, calme), dP = this.Pa.maj(G.uMT.value, mo); const p = this.e.patronus.s; p.center.copy(this.Pa.l.tete); p.radius = .04; this.e.phenix.s.center.copy(this.Ph.u.uP.value); this.e.phenix.s.radius = .04;
     // useful rate at rest: 8 frames per second are enough for what is far and slow, 20 up close, 24 for the phoenix flight, 15 for the owls
     let c = 0; for (const k in a) { const e = this.e[k], d = k === 'barques' ? this.pres(cam.position) : e.s.distanceToPoint(cam.position), v = a[k] && d < e.loin*zoom && this.fr.intersectsSphere(e.s); if (v && !calme && k !== 'chouettes' && k !== 'fumees') c = Math.max(c, d*293 < 70*zoom && k !== 'lucioles' ? 20 : 8); for (const o of e.o) o.visible = v; }
-    if (!calme) { if (vole && this.e.phenix.o[0].visible) c = 24; else if ((enVol || this.Ch.nuVol) && this.e.chouettes.o[0].visible) c = Math.max(c, cam.position.distanceTo(VOL)*293 < 260*zoom ? 15 : 10); } this.cadence = c; return c > 0;
+    if (!calme) { if (vole && this.e.phenix.o[0].visible) c = 24; else if ((enVol || this.Ch.nuVol) && this.e.chouettes.o[0].visible) c = Math.max(c, cam.position.distanceTo(VOL)*293 < 260*zoom ? 15 : 10); } if (this.e.sirenes.o[0].visible && !calme) c = Math.max(c, 15); if (this.Ar) c = Math.max(c, this.Ar.maj(dm, cam, calme, zoom, this.fr)); this.cadence = c; return c > 0;
   }
   // distance to the nearest boat
   pres(p) { const B = this.e.barques.o[0].geometry.attributes.aB; let r = 1e9; for (let i = 0; i < B.count; i++) r = Math.min(r, Math.hypot(B.getX(i)-p.x, p.y-Y_LAC, B.getY(i)-p.z)); return r; }

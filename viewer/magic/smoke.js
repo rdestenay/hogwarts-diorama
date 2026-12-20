@@ -4,6 +4,8 @@ import { THREE, M } from '../common.js';
 import { V, f1, lis, matiere, inst, carre } from './tools.js';
 import { CHEMINEES as C, LIBRE_FUMEE as L } from './paths.js';
 export const SORTIES = []; for (const c of C) SORTIES.push(c.map(v => v/2930));
+// Bounding sphere of every chimney plus the reach of a plume (rise ~20 m, wind drift ~25 m, puff size): the old hand-set sphere left out Hagrid's hut and one southern chimney, so their smoke vanished whenever the castle left the frame.
+const BOITE = new THREE.Box3().setFromPoints(SORTIES.map(p => new THREE.Vector3(...p))), CENTRE = BOITE.getCenter(new THREE.Vector3()), RAYON = Math.max(...SORTIES.map(p => CENTRE.distanceTo(new THREE.Vector3(...p))))+40*M;
 const NB = 26;          // puffs per chimney
 export class Fumee {
   constructor(m) {
@@ -21,7 +23,7 @@ void main(){float n=uTF/VIE+aR.x+aR.z,a=fract(n),tb=uTF-a*VIE,e=feu(tb);gl_Posit
  vec3 Lu=uAmbHaut*.85+uAmbBas*.15+uDirect*.22,k=mix(vec3(.84,.85,.87),uBouf.w<.5?vec3(.86,.38,.52):vec3(.36,.70,.38),b*(1.-.5*a));vec3 F=brume(vec3(0.),c,cameraPosition.y),T=brume(vec3(1.),c,cameraPosition.y)-F;
  vC=vec4(min(k*Lu,vec3(.80))*T+F+vec3(.05,.028,.012)*uNuit*exp(-a*22.),e*(.25+.12*(gl-1.)+.34*b)*smoothstep(0.,.03,a)*pow(1.-a,1.3)*(1.-.35*a)*min(1.,r*1.75/R+.2)*smoothstep(r*.5,r*1.6+.1,li)*smoothstep(1.,5.,D/M));}`,
     `varying vec4 vU,vC;varying vec2 vG;void main(){vec2 u=vU.xy;float a=vU.w,d=length(u);if(d>1.||vC.a<.002)discard;vec2 q=u*vec2(vG.x,1.);float n=bruit(vec3(q*1.25+vU.z,a*5.+vU.z)),m=bruit(vec3(q*2.9-vU.z,a*8.)),f=n*.62+m*.38;float s=1.-smoothstep(.12,1.,d+(f-.5)*.75*vG.y);          // bord fondu, mangé par le bruit, toujours nul au bord du carré
- float A=vC.a*s*s*(3.-2.*s)*smoothstep(1.,.75,d)*mix(1.,.15+1.55*smoothstep(.28,.70,f),vG.y);if(A<.002)discard;gl_FragColor=vec4(cod(vC.rgb*(.93+.14*f))*A,A);}`, { u: this.u, lum: true })), V(.55, -.05, -.35), .65, 2.2, 16, 44); this.o = m.e.fumees.o[0];
+ float A=vC.a*s*s*(3.-2.*s)*smoothstep(1.,.75,d)*mix(1.,.15+1.55*smoothstep(.28,.70,f),vG.y);if(A<.002)discard;gl_FragColor=vec4(cod(vC.rgb*(.93+.14*f))*A,A);}`, { u: this.u, lum: true })), CENTRE, RAYON, 2.2, 16, 44); this.o = m.e.fumees.o[0];
   }
   qualite(n) { this.o.geometry.instanceCount = (n ? SORTIES.length : Math.floor(SORTIES.length/2))*NB; }
   // sa: season (spring, summer, autumn, winter)

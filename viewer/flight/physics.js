@@ -1,5 +1,5 @@
 // Owl flight: free space, steering, sliding along obstacles, following camera. No three.js and no page, so it can be tried on its own (essais/). Lengths in meters (293 = 1 castle unit), angles in radians; lacet 0 = toward +z.
-export const K = 293, LAC = -.453*K, RAYON = .8, CENTRE = [150, -115], BORD = 900, FOND = 140, PLAFOND = 105;
+export const K = 293, LAC = -.453*K, RAYON = .65, CENTRE = [150, -115], BORD = 900, FOND = 140, PLAFOND = 105;
 const va = (x, a, b) => x < a ? a : x > b ? b : x, vers = (a, b, v, dt) => a+(b-a)*(1-Math.exp(-v*dt)), ang = a => Math.atan2(Math.sin(a), Math.cos(a)), liss = x => (x = va(x, 0, 1), x*x*(3-2*x));
 export class Espace {
   // z: decompressed obstacles.bin (grille.py)
@@ -31,14 +31,37 @@ export class Espace {
   pente(x, y, z, r, e) { const d = .4, g = this.g, f = (a, b, c) => this.libre(a, b, c, r, e); g[0] = f(x+d, y, z)-f(x-d, y, z); g[1] = f(x, y+d, z)-f(x, y-d, z); g[2] = f(x, y, z+d)-f(x, y, z-d); const l = Math.hypot(g[0], g[1], g[2]); if (l > 1e-5) { g[0] /= l; g[1] /= l; g[2] /= l; } return l; }
 }
 // offsets tried when the route is blocked: the smallest first
-const ESSAIS = []; for (const b of [0, .3, -.3, .7, -.55, 1.15]) for (const a of [0, .22, .45, .7, 1, 1.4, 1.9, 2.5, 3.1]) for (const s of a ? [1, -1] : [1]) if (a || b) ESSAIS.push([a*s, b, a+Math.abs(b)*(b > 0 ? 1.1 : 1.35)]); ESSAIS.sort((a, b) => a[2]-b[2]);
+// Fine steps (0.06 rad, 0.12) let her thread openings barely wider than her wingspan, such as narrow arcades.
+const ESSAIS = []; for (const b of [0, .12, -.12, .3, -.3, .7, -.55, 1.15]) for (const a of [0, .06, .12, .22, .45, .7, 1, 1.4, 1.9, 2.5, 3.1]) for (const s of a ? [1, -1] : [1]) if (a || b) ESSAIS.push([a*s, b, a+Math.abs(b)*(b > 0 ? 1.1 : 1.35)]); ESSAIS.sort((a, b) => a[2]-b[2]);
 // speed: slow glide when doing nothing; each wingbeat gives a forward impulse, which gradually fades (half-life DEMI seconds)
 export const CROISIERE = 8, VMAX = 30, IMPULSION = 2.75, DEMI = 2.5, PORTEE = 17;
 export class Vol {
-  constructor(E) { this.E = E; this.p = [0, 0, 0]; this.place(0, 0, 0, 0); }
-  place(x, y, z, lacet, v = CROISIERE) { Object.assign(this, { lacet, tangage: 0, v, vs: Math.max(v, CROISIERE), aBattre: 0, cadence: 0, dernier: -9, rl: 0, rt: 0, roulis: 0, elan: 0, ix: 0, iy: 0, cote: 0, gene: 0, barre: null, touche: 0, recule: 0, pres: 0, nT: 0, bord: 0, T: 0 }); this.p[0] = x; this.p[1] = y; this.p[2] = z; return this; }
+  constructor(E, arches = []) { this.E = E; this.arches = arches; this.p = [0, 0, 0]; this.place(0, 0, 0, 0); }
+  place(x, y, z, lacet, v = CROISIERE) { Object.assign(this, { lacet, tangage: 0, v, vs: Math.max(v, CROISIERE), aBattre: 0, cadence: 0, dernier: -9, rl: 0, rt: 0, roulis: 0, elan: 0, ix: 0, iy: 0, cote: 0, gene: 0, barre: null, touche: 0, recule: 0, pres: 0, prise: null, guide: null, nT: 0, bord: 0, T: 0 }); this.p[0] = x; this.p[1] = y; this.p[2] = z; return this; }
   // free distance ahead, following the curve of the current turn
   devant(lacet, tangage, courbe, fin) { const { E, p } = this; let [x, y, z] = p; for (let s = 1.5; s <= fin; s += 1.5) { const l = lacet+courbe*Math.min(s, 9), c = Math.cos(tangage); x += 1.5*Math.sin(l)*c; y += 1.5*Math.sin(tangage); z += 1.5*Math.cos(l)*c; if (E.libre(x, y, z) < .12) return s; } return 99; }
+  // Openings (arches.json, made by arches.py): a = { c: narrowest point, u: [x, z] axis, h: half depth, l0, l1, y0, y1: free room for her centre around c, sideways along [u[1], -u[0]] and up }.
+  // Captured when her heading crosses the narrowest plane inside the opening (a margin wider while still far) and the player is not steering away; returns [yaw error, wanted pitch, narrowness 0..1, opening, distance left to its far end, distance past its narrowest point].
+  porte(ix, iy) {
+    const { p } = this, d0 = Math.sin(this.lacet), d2 = Math.cos(this.lacet), dy = Math.tan(va(this.tangage, -1.2, 1.2)); let m = null, mt = 1e9;
+    for (const a of this.prise ? [this.prise, ...this.arches] : this.arches) {
+      if (m && m[0] === this.prise) break;
+      const x = p[0]-a.c[0], y = p[1]-a.c[1], z = p[2]-a.c[2]; if (x*x+z*z > 1300) continue;
+      const s = d0*a.u[0]+d2*a.u[1], tenu = a === this.prise && !m; if (Math.abs(s) < (tenu ? .35 : .55)) continue;
+      const sg = s > 0 ? 1 : -1, w0 = a.u[0]*sg, w1 = a.u[1]*sg, q = x*w0+z*w1; if (q > a.h+.5) continue;
+      const l = x*w1-z*w0, L0 = sg > 0 ? a.l0 : -a.l1, L1 = sg > 0 ? a.l1 : -a.l0, t = q < 0 ? -q/Math.abs(s) : 0, lh = l+t*(d0*w1-d2*w0), yh = y+t*dy, far = q < -a.h-1, mg = far ? 1.3 : .45, mv = far ? 1 : .45;
+      // the opening already followed is kept while she stays in its funnel, since the curve onto its axis may point her heading aside for a while
+      if (tenu) { const r = 1.2+.5*Math.max(0, -q-a.h); if (l < L0-r || l > L1+r || y < a.y0-r || y > a.y1+r) continue; }
+      else if (t > 30 || lh < L0-mg || lh > L1+mg || yh < a.y0-mv || yh > a.y1+mv) continue;
+      if (t < mt) { mt = t; m = [a, w0, w1, q, l, y, L0, L1]; }
+    }
+    this.prise = m ? m[0] : null; if (!m) return null; const [a, w0, w1, q, l, y, L0, L1] = m, e = Math.min(.15, (L1-L0)/2), f = Math.min(.15, (a.y1-a.y0)/2), tl = va(l, L0+e, L1-e), ty = va(y, a.y0+f, a.y1-f), qa = Math.min(q+Math.max(va(.45*this.v, 2.5, 7), -.55*q), a.h+5);
+    const X = a.c[0]+w0*qa+w1*tl-p[0], Y = a.c[1]+ty-p[1], Z = a.c[2]+w1*qa-w0*tl-p[2], el = ang(Math.atan2(X, Z)-this.lacet), tp = Math.atan2(Y, Math.hypot(X, Z));
+    // the player steering away from the opening itself (not merely from the curve onto its axis) lets go of it
+    const Xc = a.c[0]+w1*tl-p[0], Zc = a.c[2]-w0*tl-p[2], bc = ang(Math.atan2(Xc, Zc)-this.lacet), pc = Math.atan2(a.c[1]+ty-p[1], Math.hypot(Xc, Zc))-this.tangage;
+    if ((Math.abs(ix) > .35 && -ix*bc < 0 && Math.abs(bc) > .1) || (Math.abs(iy) > .35 && iy*pc < 0 && Math.abs(pc) > .1)) return this.prise = null;
+    return [el, tp, va(1-(L1-L0)/3, 0, 1), a, a.h-q, q];
+  }
   // ix: -1 left, 1 right; iy: 1 up, -1 down; coups: wing beats given since the last frame
   pas(dt, ix = 0, iy = 0, coups = 0) { for (dt = Math.min(dt, .1); dt > 1e-6; dt -= 1/60) { this.petit(Math.min(dt, 1/60), ix, iy, coups); coups = 0; } }
   petit(dt, ix, iy, coups) {
@@ -51,13 +74,18 @@ export class Vol {
     // edge of the world, very far: we slow down, then slide along an invisible wall; never a forced turn
     const dx = p[0]-CENTRE[0], dz = p[2]-CENTRE[1], r = Math.hypot(dx, dz), bo = liss((r-(BORD-FOND))/FOND); this.bord = bo; if (bo > 0) vv *= 1-.45*bo;
     // blocked route: the smallest deviation that gets through, slightly toward the side already being turned
-    const portee = PORTEE*va(this.v/11, .55, 2.6), l = this.devant(this.lacet, this.tangage, vl/Math.max(this.v, 4), portee); let g = 0;
-    if (l < 90) {
+    // Way barred but aimed at an opening she fits through: steer onto its axis and through it instead of turning away (walls still collide below).
+    const portee = PORTEE*va(this.v/11, .55, 2.6), l = this.devant(this.lacet, this.tangage, vl/Math.max(this.v, 4), portee); let P = this.arches.length && (l < 90 || this.prise) ? this.porte(ix, iy) : (this.prise = null), g = 0, kr = 0;
+    // past the narrowest point, what bars the way lies beyond the opening's far end: ordinary avoidance (the opening stays followed)
+    if (P && l < 90 && P[5] > 0 && l > P[4]+2.5) P = null;
+    if (P) {
+      kr = .6; vl = va(P[0]*3.2, -1.7, 1.7); vt = va(P[1], -.9, 1); if (bas < 1.2 && vt < .12) vt = .12*(1-bas/1.2); vv *= 1-.35*P[2]; this.barre = null;
+    } else if (l < 90) {
       g = 1-l/portee; let m = null, mn = 1e9; const c = Math.sign(this.barre ? this.barre[0] : Math.abs(this.ix) > .1 ? -this.ix : 0);
       for (const e of ESSAIS) { if (e[2] > mn+.6) break; const t = va(this.tangage*.5+e[1], -1, 1.25), f = this.devant(this.lacet+e[0], t, 0, portee); if (f < 90 && f < l+3) continue; const n = e[2]+(f > 90 ? 0 : 1.2+(portee-f)*.12)-(Math.sign(e[0]) === c && e[0] ? .35 : 0)-(this.barre && Math.abs(this.barre[1]-e[1]) < .1 ? .12 : 0)+(e[1] > 0 ? Math.max(0, 1-haut/20)*2 : 0); if (n < mn) { mn = n; m = [e[0], e[1], t]; } }
       this.barre = m ?? [(c || 1)*2.5, 0, 0]; const b = this.barre, f = liss(g*1.6+.15); vl = vl*(1-f)+f*va(b[0]*2.6, -1.15-1.5*g, 1.15+1.5*g); if (m) vt = vt*(1-f)+f*b[2]; vv *= 1-.62*g*g;
-    } else this.barre = null; this.gene = vers(this.gene, g, 4, dt);
-    this.rl = vers(this.rl, vl, 3.4+5*g, dt); this.lacet = ang(this.lacet+this.rl*dt); this.tangage = vers(this.tangage, vt, 1.9+4*g, dt); this.v = vers(this.v, vv, vv > this.v ? 5 : 1.3+3*g, dt);
+    } else this.barre = null; this.gene = vers(this.gene, g, 4, dt); kr = Math.max(kr, g); this.guide = P ? P[3] : null;
+    this.rl = vers(this.rl, vl, 3.4+5*kr, dt); this.lacet = ang(this.lacet+this.rl*dt); this.tangage = vers(this.tangage, vt, 1.9+4*kr, dt); this.v = vers(this.v, vv, vv > this.v ? 5 : 1.3+3*g, dt);
     // advances; on contact it is pushed back just enough, and its heading lies down along the obstacle
     const n = Math.max(1, Math.ceil(this.v*dt/.25)), h = this.v*dt/n; let touche = false;
     for (let i = 0; i < n; i++) { const c = Math.cos(this.tangage), d = [Math.sin(this.lacet)*c, Math.sin(this.tangage), Math.cos(this.lacet)*c]; let x = p[0]+d[0]*h, y = p[1]+d[1]*h, z = p[2]+d[2]*h, e = E.libre(x, y, z); const G = E.g;
@@ -71,7 +99,7 @@ export class Vol {
   }
 }
 // Camera: behind and a little above, with lag; never inside a wall, it moves closer instead
-export const CAM = { r: .72, e: .1 };
+export const CAM = { r: .58, e: .1 };
 export class Suiveuse {
   constructor(E) { this.E = E; this.p = [0, 0, 0]; this.c = [0, 0, 0]; this.recul = 5.6; this.haut = 2; this.l = 0; this.t = 0; this.k = 1; this.rou = 0; }
   pose(o) { this.l = o.lacet; this.t = o.tangage; this.k = 1; this.y = o.p[1]; this.rou = 0; this.maj(o, 0); return this; }

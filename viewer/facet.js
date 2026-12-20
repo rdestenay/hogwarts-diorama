@@ -26,6 +26,8 @@ const dist = (x, z) => { if (!EMP) return 99; const j = Math.floor((x-EMP.X0)/EM
 const MARGE = 1.5;
 let PL = null;          // ground ceiling (plafond_sol.py): maximum height of the drawn ground above a castle ground
 const plAt = (x, z) => { if (!PL) return 99; const j = Math.floor((x-PL.X0)/PL.PAS), i = Math.floor((z-PL.Z0)/PL.PAS); return i < 0 || j < 0 || i >= PL.n[0] || j >= PL.n[1] ? 99 : PL.d[i*PL.n[1]+j]; };
+// inputs of the tree layout held here (fingerprint of the offline layout, arbres.js)
+export const etatSol = () => ({ FAC, QUALITE, EMP, PL });
 export async function chargeEmprise() {
   if (EMP) return; EMP = await fetch('crag_footprint.json').then(r => r.json()); EMP.d = new Uint8Array(await (await fetch('crag_footprint.bin')).arrayBuffer());
   PL = await fetch('ground_ceiling.json').then(r => r.json()); PL.d = new Float32Array(await (await fetch('ground_ceiling.bin')).arrayBuffer());
@@ -104,7 +106,14 @@ function gros(graine) {
 
 // ---------- block plan, on the fine terrain, before planting ----------
 let POSES = null, ZN = null;
-const ROC_REPLATS = [[.24725, -.04137, 42], [.17915, -.0772, 30], [.14682, -.39931, 24], [.13764, -.31115, 24], [.49721, -.00357, 28], [.50875, .02106, 28]];
+const ROC_MOINS = [[.70, .30, 85, .85]];
+// [x, z, radius (m), clumps]: clumps = 1 keeps only a few outcrops along the wall foot (R044: the solid sheet under the ruined bastion became clumps, R038 rocks kept as outcrops)
+const ROC_REPLATS = [[.24725, -.04137, 42], [.17915, -.0772, 30], [.14682, -.39931, 24], [.13764, -.31115, 24], [.49721, -.00357, 28], [.50875, .02106, 28], [1.162, -.357, 45, 1]];
+// R042/R044: rocks come in clumps. Mask of rocky patches (value noise, cells of 30 m, about a quarter of the ground), denser on slope breaks
+const amas = (x, z, e = 30) => liss(.56, .70, vn(x+13.7, z-4.2, e));
+// camera 1 (night lake shot): every block it sees within 320 m is kept as before, so its cliff silhouette does not change
+const CAM1 = { R: [.803452, -.001009, .595369, .15145, -.966756, -.206022, .575784, .255697, -.776589], C: [-.482008, -.534052, .541411], f: 3215.1, W: 3840, H: 2160 };
+const vuCam1 = (x, y, z) => { const { R, C, f, W, H } = CAM1, dx = x-C[0], dy = y-C[1], dz = z-C[2], p = R[6]*dx+R[7]*dy+R[8]*dz; if (p <= 0 || p > 1.1) return false; const u = f*(R[0]*dx+R[1]*dy+R[2]*dz)/p+W/2, v = f*(R[3]*dx+R[4]*dy+R[5]*dz)/p+H/2; return u > -150 && u < W+150 && v > -150 && v < H+150; };
 function planBlocs(brut0, m) {
   // R001/R010/R020: slopes are read on the surface actually drawn (terrain clamped under the wall-foot ceiling), so the sheer faces under the walls get blocks too
   const brut = (x, z) => Math.min(brut0(x, z), plAt(x, z));
@@ -117,23 +126,31 @@ function planBlocs(brut0, m) {
   const axes = c => { const gx = Math.abs(c.gx)+Math.abs(c.gz) < 1e-6 ? 1e-3 : c.gx, l = Math.hypot(gx, c.gz) || 1, zx = -gx/l, zz = -c.gz/l; return { xx: -zz, xz: zx, zx, zz }; };
   const empOK = (c, sz, marge, prof = .55) => { const a = axes(c), S = sz/M; for (const u of [-.6, -.45, -.3, -.15, 0, .15, .3, .45, .6]) for (const v of [-prof, -.3, -.15, 0, .15, .3, prof]) { const dx = u*S, dz = v*S; if (dist(c.x+dx*a.xx+dz*a.zx, c.z+dx*a.xz+dz*a.zz) < marge) return false; } return true; };
   const libre = (c, sz, f, marge = MARGE) => { if (!empOK(c, sz, marge)) return false; const a = Math.floor(c.x*M/20), b = Math.floor(c.z*M/20); for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (const p of grille.get((a+u)+','+(b+v)) ?? []) if (Math.hypot(p.c.x-c.x, p.c.z-c.z)*M < f*(p.sz+sz)) return false; return true; };
-  const ajoute = (c, sz, gros) => { const p = { c, sz, gros }; poses.push(p); const k = cle(c.x, c.z); (grille.get(k) ?? grille.set(k, []).get(k)).push(p); };
+  let etape = 1; const ajoute = (c, sz, gros) => { const p = { c, sz, gros, st: etape }; poses.push(p); const k = cle(c.x, c.z); (grille.get(k) ?? grille.set(k, []).get(k)).push(p); };
   const st = G.filter(c => c.steep), laps = st.map(c => c.lap).sort((a, b) => a-b), LAPG = laps[Math.floor(laps.length*.7)] ?? 0, cand = st.map(c => ({ c, sc: c.a+25*c.lap+R()*10 })).sort((p, q) => q.sc-p.sc), taille = QUALITE ? [[16, 12, 9], [11, 9]] : [[14, 11, 8, 6], [9, 7, 5.5]];
   for (const { c } of cand) { if (poses.length >= (QUALITE ? 1500 : 4000)) break;
-    const nv = vn(c.x, c.z), w = c.a >= 52 ? 1 : liss(.42, .62, nv)*liss(40, 50, c.a);          // true rock face (> 52°): always; medium slope: in patches, with density falling off towards the edges
+    const nv = vn(c.x, c.z), w0 = c.a >= 52 ? 1 : liss(.42, .62, nv)*liss(40, 50, c.a), w = c.a >= 52 || vuCam1(c.x, c.y, c.z) ? w0 : w0*amas(c.x, c.z);          // true rock face (> 52°): always; medium slope: in patches, with density falling off towards the edges
     if (R() > w) { if (c.a < 50 && nv > .28 && nv < .45 && R() < .05) { const sz = 16+R()*5; if (libre(c, sz, .35)) ajoute(c, sz, true); } continue; }          // a few large isolated boulders at the forest edge
     const tl = c.lap > LAPG ? taille[0] : taille[1], ordre = R() < .45 ? tl.slice().sort(() => R()-.5) : tl;          // mixed sizes: the order of attempts varies
     for (const sz of ordre) { if (fr(c, sz/2) >= .42 && libre(c, sz, .27)) { ajoute(c, sz, true); break; } } }
   // R034: rock-coloured slopes just under the wall threshold (33 to 40 degrees) stay bare: add blocks there, by patches, so cliffs read as a mix of rocks and trees
-  { const lisse = G.filter(c => !c.steep && c.a > +(Q.get('sf') ?? 29) && c.y > Y_LAC+.0004).sort(() => R()-.5);
-    for (const c of lisse) { if (poses.length >= (QUALITE ? 1700 : 5200)) break; if (liss(.30, .44, vn(c.x+11, c.z-5, 45)) < R()) continue; for (const sz of (QUALITE ? [12, 9] : [11, 8.5, 6.5])) if (libre(c, sz, .3)) { ajoute(c, sz, true); break; } } }
-  const ng = poses.length; if (!QUALITE) { const pied = G.filter(c => c.a > 26 && c.a < seuil+4 && !c.steep && c.lap >= 0 && brut(c.x, c.z) > Y_LAC+.0004 && fr(c, 14) > .25).sort(() => R()-.5); for (const c of pied) { if (poses.length >= ng+ng*.35) break; const sz = 2+R()*3; if (libre(c, sz, .45)) ajoute(c, sz, false); } }
+  etape = 2; { const lisse = G.filter(c => !c.steep && c.a > +(Q.get('sf') ?? 29) && c.y > Y_LAC+.0004).sort(() => R()-.5);
+    for (const c of lisse) { if (poses.length >= (QUALITE ? 1700 : 5200)) break; if (liss(.30, .44, vn(c.x+11, c.z-5, 45)) < R()) continue; if (amas(c.x, c.z) < R() && !vuCam1(c.x, c.y, c.z)) continue; for (const sz of (QUALITE ? [12, 9] : [11, 8.5, 6.5])) if (libre(c, sz, .3)) { ajoute(c, sz, true); break; } } }
+  etape = 3; const ng = poses.length; if (!QUALITE) { const pied = G.filter(c => c.a > 26 && c.a < seuil+4 && !c.steep && c.lap >= 0 && brut(c.x, c.z) > Y_LAC+.0004 && fr(c, 14) > .25).sort(() => R()-.5); for (const c of pied) { if (poses.length >= ng+ng*.35) break; const sz = 2+R()*3; if (libre(c, sz, .45)) ajoute(c, sz, false); } }
   // wall-foot slabs: the rock comes right up to the wall, its top 15 cm above the ground; 1 m margin for doors, stairs and paths
   // R010: also cells where the drawn ground is clamped under the terrain by the wall-foot ceiling (the flat grass ledge between wall and cliff)
   const bandeOK = c => c.y > Y_LAC+.0004 && dist(c.x, c.z) >= 1 && ((c.a < 30 && dist(c.x, c.z) < 14 && fr(c, 12) > .12) || (dist(c.x, c.z) < 16 && c.y > plAt(c.x, c.z)+.0004));
-  if (!QUALITE) { const bd = G.filter(bandeOK).sort(() => R()-.5); for (const c of bd) { for (const sz of [7+R()*2, 5.5]) if (libre(c, sz, .42, MARGE)) { ajoute(c, sz, true); poses[poses.length-1].dalle = true; break; } } }
+  etape = 4; if (!QUALITE) { const bd = G.filter(bandeOK).sort(() => R()-.5); for (const c of bd) { for (const sz of [7+R()*2, 5.5]) if (libre(c, sz, .42, MARGE)) { ajoute(c, sz, true); poses[poses.length-1].dalle = true; break; } } }
   // R010: targeted blocks around the grass ledges between wall foot and cliff, at the world points the user circled (ticket raycast); blocks stay 1 m clear of the built volume
-  for (const [px, pz, rm] of ROC_REPLATS) for (const c of G.filter(q => Math.hypot(q.x-px, q.z-pz)*M < rm && q.y > Y_LAC+.0004 && dist(q.x, q.z) >= 1.2 && dist(q.x, q.z) < 40).sort(() => R()-.5)) for (const sz of [8, 6, 4.5, 3.5, 2.6]) if (libre(c, sz, .22, sz < 3 ? .6 : 1.0)) { ajoute(c, sz, true); break; }
+  etape = 5; for (const [px, pz, rm, ap] of ROC_REPLATS) { const ici = G.filter(q => Math.hypot(q.x-px, q.z-pz)*M < rm && q.y > Y_LAC+.0004 && dist(q.x, q.z) >= 1.2 && dist(q.x, q.z) < 40).sort(() => R()-.5);
+    if (!ap) { for (const c of ici) for (const sz of [8, 6, 4.5, 3.5, 2.6]) if (libre(c, sz, .22, sz < 3 ? .6 : 1.0)) { ajoute(c, sz, true); break; } continue; }
+    // clumps: a few seeds at the wall foot, 26 m apart, each a group of 3 to 7 blocks within 8 m
+    const graines = []; for (const c of ici) { if (graines.length >= 6) break; if (dist(c.x, c.z) < 14 && graines.every(g => Math.hypot(g.x-c.x, g.z-c.z)*M > 26)) graines.push(c); }
+    for (const g of graines) { let n = 0; const nmax = 3+Math.floor(R()*5); for (const c of ici) { if (n >= nmax) break; if (Math.hypot(c.x-g.x, c.z-g.z)*M > 8) continue; for (const sz of [7, 5.5, 4, 3]) if (libre(c, sz, .3, 1.0)) { ajoute(c, sz, true); n++; break; } } } }
+  // R037: where trees are asked for on a bare grey pan, part of the blocks is dropped so trees can stand between the remaining ones
+  for (let k = poses.length-1; k >= 0; k--) { const c = poses[k].c; for (const [zx, zz, zr, zp] of ROC_MOINS) if (Math.hypot(c.x-zx, c.z-zz)*M < zr && R() < zp) { poses.splice(k, 1); break; } }
+  // ?rocdump: block plan (slope grid, blocks with their pass) sent to the journal in pieces, for checking maps
+  if (Q.has('rocdump')) { const A = [], K = 3; for (let i = 0; i < nz; i += K) { const r = []; for (let j = 0; j < nx; j += K) { const c = G[i*nx+j]; r.push(Math.round(c.a), Math.round((c.y-Y_LAC)*M)); } A.push(r); } const js = JSON.stringify({ x0, z0, pas: pas*K, nx: Math.ceil(nx/K), A, P: poses.map(p => [+p.c.x.toFixed(4), +p.c.z.toFixed(4), +p.sz.toFixed(1), p.st ?? 0, Math.round(p.c.a), p.gros ? 1 : 0]) }), nk = Math.ceil(js.length/2800); for (let k = 0; k < nk; k++) journal(`ROCDUMP ${k} ${nk} ` + js.slice(k*2800, k*2800+2800)); }
   const up = new THREE.Vector3(0, 1, 0);
   for (const p of poses) { const c = p.c, Z = new THREE.Vector3(-(Math.abs(c.gx)+Math.abs(c.gz) < 1e-6 ? 1e-3 : c.gx), 0, -c.gz).normalize(), Y = up.clone().addScaledVector(Z, -.18).normalize(), X = new THREE.Vector3().crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y).normalize(); p.X = X; p.Y = Y; p.Z = Z; }
   POSES = { poses, ng, bande: (x, z) => { const i = Math.floor((z-z0)/pas), j = Math.floor((x-x0)/pas); return i >= 0 && j >= 0 && i < nz && j < nx && bandeOK(G[i*nx+j]); } }; return POSES;
@@ -199,18 +216,45 @@ function boiseLisiere(t) {
     const k = R(), sorte = k < .8 ? 0 : 1, H = sorte === 0 ? .030+.018*R() : .026+.016*R(); L.push(px, pz, y, H, H*(sorte === 1 ? .33 : .21), sorte, -2); }
   return Float32Array.from(L);
 }
-export function prepareFacette(t) {
+// R037/R039/R040: local tree density set by hand, [x, z, radius (m), density 0-1, max slope (deg), share of conifers, full cover]; trees stay off roads and paving (terrain masks), 8 m from the built volume
+// R037: slope right of the great stair (trees allowed 2 m from the stair walls, the slope is narrow), thick broadleaf wood as in the promo shot (camera 5). R039: snowy slope between the gate stair and the bridge, scattered trees, broadleaf and conifer mixed (camera 2)
+const ZONES_ARBRES = [[.70, .30, 85, 1, 62, .15, 1], [1.25, -.24, 55, .38, 40, .45], [1.30, -.226, 40, .3, 40, .45], [1.17, -.33, 35, .35, 40, .4], [1.134, -.109, 32, .1, 40, .5]];
+function boiseZones(t) {
+  const m = t.meta, R = alea(97), pas = 4.5/M, L = [], D = t.masques.D, [nz, nx] = m.n;
+  const route = (x, z) => { const i = Math.floor((z-m.Z0)/m.PAS), j = Math.floor((x-m.X0)/m.PAS); if (i < 0 || j < 0 || i >= nz || j >= nx) return false; const o = 4*(i*nx+j); return D[o+1] > 60 || D[o+3] > 60; };
+  for (const [cx, cz, r, dens, gmax, conif = .75, plein = 0] of ZONES_ARBRES) for (let x = cx-r/M; x < cx+r/M; x += pas) for (let z = cz-r/M; z < cz+r/M; z += pas) {
+    const px = x+(R()-.5)*pas*.9, pz = z+(R()-.5)*pas*.9, d = Math.hypot(px-cx, pz-cz)*M; if (d > r) continue;
+    const y = t.hauteur(px, pz), e = 1.5/M, g = Math.atan(Math.hypot((t.hauteur(px+e, pz)-t.hauteur(px-e, pz))/(2*e), (t.hauteur(px, pz+e)-t.hauteur(px, pz-e))/(2*e)))*57.3;
+    if (!(y > Y_LAC+.002) || g > gmax || dist(px, pz) < (plein ? 2 : 8) || route(px, pz)) continue;
+    const nz = liss(.2, .55, vn(px-5, pz+9, 34)), p = plein ? dens*(1-.35*(d/r)**2)*(.7+.3*nz) : dens*(1-.6*(d/r)**2)*(.3+.7*nz); if (R() > p) continue;
+    const k = R(), sorte = k < conif ? 0 : 1, H = sorte === 0 ? .030+.018*R() : .026+.016*R(); L.push(px, pz, y, H, H*(sorte === 1 ? .33 : .21), sorte, -2); }
+  return Float32Array.from(L);
+}
+// R039: snowy slope in front of camera 2, scattered trees and as many bare broadleaves as conifers in the film. R037: the wood right of the great stair is broadleaf in the promo shot (camera 5).
+// [x, z, radius (m), broadleaf share, share removed], applied to the source trees only
+const MELANGE = [[1.36, -.19, 75, .5, .3], [.72, .33, 95, .75, 0]];
+// trees taken out are only marked here (t.oteMelange, offsets per array) and dropped by the filter of prepareFacette, so the source arrays keep their length (offline layout, arbres.js)
+function melange(t) {
+  const R = alea(61); let chg = 0, ret = 0; t.oteMelange = {};
+  for (const k of ['arbres', 'foret']) { const a = t[k]; if (!a?.length) continue; const ote = t.oteMelange[k] = new Set();
+    for (let o = 0; o+6 < a.length; o += 7) { const v = Math.round(a[o+6]);
+      for (const [cx, cz, r, fe, rt] of MELANGE) { if (Math.hypot(a[o]-cx, a[o+1]-cz)*M > r || (v !== -2 && v !== 0)) continue; if (R() < rt) { ote.add(o); ret++; break; } if (a[o+5] < .5 && R() < fe) { a[o+5] = 1; a[o+4] = a[o+3]*.33; chg++; } break; } } }
+  journal(`mélange d'essences (caméra 2) : ${chg} conifères changés en feuillus, ${ret} arbres retirés`);
+}
+export function prepareFacette(t, pre = null) {
+  if (FAC) melange(t);
   const lac = t.meta.lac, aLac = new Map(); let lacN = 0;
-  const filtre = (k, test) => { const a = t[k]; if (!a || !a.length) return 0; const keep = new Float32Array(a.length); let n = 0, ret = 0; for (let o = 0; o+6 < a.length; o += 7) { if (test(a[o], a[o+1], a[o+4])) { ret++; continue; } keep.set(a.subarray(o, o+7), n); n += 7; } t[k] = keep.slice(0, n); return ret; };
+  const garde = {}, filtre = (k, test) => { const a = t[k]; if (!a || !a.length) return 0; const keep = new Float32Array(a.length), mk = garde[k] = new Uint8Array(Math.ceil(a.length/56)); let n = 0, ret = 0; for (let o = 0; o+6 < a.length; o += 7) { if (test(a[o], a[o+1], a[o+4], o)) { ret++; continue; } keep.set(a.subarray(o, o+7), n); n += 7; mk[o/7 >> 3] |= 1 << (o/7 & 7); } t[k] = keep.slice(0, n); return ret; };
   const haut = t.hauteur, surLac = (x, z) => haut(x, z) < Y_LAC+3/M && enLac(lac, x, z, 2);          // foot below the lake level, in the water, or within 2 m of the shore (the frozen lake occupies the same outline)
   const lacFin = (x, z) => t.hauteurFine(x, z) < Y_LAC+3/M && enLac(lac, x, z, 2);
-  let n0 = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (lacFin(a[o], a[o+1])) n0++; }
-  journal(`arbres dans le lac ou à moins de 2 m de la rive, relief d'origine (page sans facettes) : ${n0}`);
-  const ajout = FAC ? (() => { const a = boise(t), b = boiseNord(t), l = boiseLisiere(t), c = new Float32Array(a.length+b.length+l.length); c.set(a); c.set(b, a.length); c.set(l, a.length+b.length); return c; })() : null; if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
-  for (const k of ['arbres', 'foret']) { const r = filtre(k, (x, z, rr) => { tot++; if (surLac(x, z)) { lacN++; return true; } if (x*M > 15 && x*M < 40.5 && z*M > -116 && z*M < -34) { bandeN++; return true; } if (pl.bande(x, z)) { bandeN++; return true; } { const q = pl.poses.find(p => dansBloc(p, x, z, 2.5/M+rr)); if (q) { if (blocN < 2) journal(`debug arbre ${x.toFixed(4)},${z.toFixed(4)} r=${rr} dans bloc sz=${q.sz} gros=${q.gros} dalle=${q.dalle} c=${q.c.x.toFixed(4)},${q.c.z.toFixed(4)} X=${q.X.x.toFixed(2)},${q.X.z.toFixed(2)} Z=${q.Z.x.toFixed(2)},${q.Z.z.toFixed(2)}`); blocN++; return true; } } return false; }); }
-  if (ajout) { const keep = []; for (let o = 0; o < ajout.length; o += 7) if (!pl.poses.some(p => dansBloc(p, ajout[o], ajout[o+1], 2.5/M)) && !surLac(ajout[o], ajout[o+1])) keep.push(...ajout.slice(o, o+7)); const f = t.foret, n = new Float32Array(f.length+keep.length); n.set(f); n.set(keep, f.length); t.foret = n; journal(`reboisement des pentes autour du cours de vol : ${keep.length/7} arbres ajoutés (cours de vol et nappes nues du nord)`); }
+  if (!pre) { let n0 = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (lacFin(a[o], a[o+1])) n0++; }
+  journal(`arbres dans le lac ou à moins de 2 m de la rive, relief d'origine (page sans facettes) : ${n0}`); }
+  const ajout = FAC && !pre ? (() => { const a = boise(t), b = boiseNord(t), l = boiseLisiere(t), z = boiseZones(t), c = new Float32Array(a.length+b.length+l.length+z.length); c.set(a); c.set(b, a.length); c.set(l, a.length+b.length); c.set(z, a.length+b.length+l.length); return c; })() : null; if (!FAC) return; const pl = planBlocs(t.hauteurFine, t.meta); let blocN = 0, bandeN = 0, tot = 0;
+  if (pre) pre.applique(t); else {
+  for (const k of ['arbres', 'foret']) { const r = filtre(k, (x, z, rr, o) => { tot++; if (t.oteMelange?.[k]?.has(o)) return true; if (surLac(x, z)) { lacN++; return true; } if (x*M > 15 && x*M < 40.5 && z*M > -116 && z*M < -34) { bandeN++; return true; } if (pl.bande(x, z)) { bandeN++; return true; } { const q = pl.poses.find(p => dansBloc(p, x, z, 2.5/M+rr)); if (q) { if (blocN < 2) journal(`debug arbre ${x.toFixed(4)},${z.toFixed(4)} r=${rr} dans bloc sz=${q.sz} gros=${q.gros} dalle=${q.dalle} c=${q.c.x.toFixed(4)},${q.c.z.toFixed(4)} X=${q.X.x.toFixed(2)},${q.X.z.toFixed(2)} Z=${q.Z.x.toFixed(2)},${q.Z.z.toFixed(2)}`); blocN++; return true; } } return false; }); }
+  if (ajout) { const keep = []; for (let o = 0; o < ajout.length; o += 7) if (!pl.poses.some(p => dansBloc(p, ajout[o], ajout[o+1], 2.5/M)) && !surLac(ajout[o], ajout[o+1])) keep.push(...ajout.slice(o, o+7)); const f = t.foret, n = new Float32Array(f.length+keep.length); n.set(f); n.set(keep, f.length); t.foret = n; t.placeFacette = { garde, ajouts: Float32Array.from(keep) }; journal(`reboisement des pentes autour du cours de vol : ${keep.length/7} arbres ajoutés (cours de vol et nappes nues du nord)`); }
   let reste = 0; for (const k of ['arbres', 'foret']) { const a = t[k]; for (let o = 0; o+6 < (a?.length ?? 0); o += 7) if (pl.poses.some(p => dansBloc(p, a[o], a[o+1], 0)) || surLac(a[o], a[o+1])) reste++; }
-  journal(`facettes : ${pl.poses.length} blocs (${pl.ng} gros), arbres retirés : ${blocN} sous les blocs, ${bandeN} dans la bande au pied des murs, ${lacN} dans le lac ou sur la rive (sur ${tot}) ; arbres restant dans un bloc ou dans le lac : ${reste}`);
+  journal(`facettes : ${pl.poses.length} blocs (${pl.ng} gros), arbres retirés : ${blocN} sous les blocs, ${bandeN} dans la bande au pied des murs, ${lacN} dans le lac ou sur la rive (sur ${tot}) ; arbres restant dans un bloc ou dans le lac : ${reste}`); }
   // ground drawn above a castle floor: cells of 1.17 m, target 0
   let sur = 0, plus = 0, nc = 0; for (let i = 0; i < PL.n[0]; i++) for (let j = 0; j < PL.n[1]; j++) { const pf = PL.d[i*PL.n[1]+j]; if (pf > 90) continue; nc++; const x = PL.X0+(j+.5)*PL.PAS, z = PL.Z0+(i+.5)*PL.PAS, y = haut(x, z); if (y > pf+.3/M+1e-5) sur++; else if (y > pf+1e-5) plus++; }
   journal(`sol facetté au-dessus d'un sol du château : ${sur} mailles à plus de 0 (au-dessus du plancher), ${plus} entre le plafond et le plancher, sur ${nc} mailles contrôlées`);

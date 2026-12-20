@@ -1,5 +1,5 @@
 // Wizards and witches coming and going in and around the castle, depending on the time of day: a few early risers at dawn, the crowd by day, dinner at dusk, a patrol at night.
-// Paths computed and checked against the real castle by etudiants/places.py (-> etudiants/trajets.js and trajets.bin): people enter and leave through doors that lead somewhere, nobody walks through anybody. Character: etudiants/eleve.js. Everything moves in the vertex shader.
+// Paths computed and checked on the real castle by etudiants/places.py (-> etudiants/trajets.js and trajets.bin) : people enter and leave through doors that lead somewhere, nobody walks through anybody. Character : etudiants/eleve.js (Hagrid : his own model, geoHagrid, drawn separately). Everything moves in the vertex shader.
 //
 // USER GUIDE (main page), like the other modules
 //   import { Etudiants } from './etudiants.js';                 // the module waits for its data (trajets.bin) before resolving
@@ -8,9 +8,14 @@
 //   et.visible, et.cadence (useful frames per second, 0 otherwise), et.qualite(n), et.dispose()
 // Moment change: nobody appears or disappears before one's eyes. Those who leave finish their path to their door; those who arrive come in through theirs; far away or out of view, they fade out in a second and a half.
 import { THREE, U, va, liss, equipe, COD } from './common.js';
-import { geoEleve, matiereEleve, instances } from './students/student.js';
+import { geoEleve, geoHagrid, matiereEleve, instances } from './students/student.js';
 import { T0, FREIN, ORIGINE, GROUPES, ELEVES } from './students/paths.js';
 import { avance, moment } from './students/schedule.js';
+// Hagrid's hut (runtime fixes until trajets.bin is rebuilt with the matching groupes.py) : the random comings and goings drawn to the hut door are dropped (they sent ~7 students there at once,
+// all along the hut-forest path, nowhere else), leaving the 2 students of 'retour de chez Hagrid' ; and Hagrid, by day, pauses in front of his door (halt = share of the path, seconds, facing, as the dawn/dusk groups do).
+// Hagrid always waits standing (a walker's halt otherwise blends into the seated pose, on the ground when there is no seat). The windows (t 100-220 s and 300-480 s of the 600 s loop) never meet the 2 students (557-593 s) : no one walks through him. Hagrid is then seen about half of the day instead of 14 %.
+const HUTTE = GROUPES.map(g => !!g.auto && g.nom.includes('cabane de Hagrid')), HALTE_HAGRID = { 'Hagrid : vers la forêt': [.06, 60, -2.249], 'Hagrid : retour de la forêt': [.90, 120, -1.15] };          // facing : towards the forest, then out towards the path to the castle
+GROUPES.forEach((g, i) => { const h = HALTE_HAGRID[g.nom]; if (!h || g.sp >= 0) return; g.sp = h[0]*g.L; g.tp = h[1]; ELEVES.forEach(e => { if (e[1] === i) e[2] = h[2]; }); });
 const BIN = new Int8Array(await (await fetch(new URL('./students/paths.bin', import.meta.url))).arrayBuffer());
 const K = 293, COUCHE = 3, LARG = 1024, NG = GROUPES.length, PX = [95, 24, 1.4], MAX0 = [5, 12, 18], PRES = 22, al = (i, k) => { const s = Math.sin(i*127.1+k*311.7)*43758.5453; return s-Math.floor(s); };
 const MOM = 'AJSN', PLUIE = /Showers|Thunderstorm|Snowfall/;
@@ -54,8 +59,9 @@ export class Etudiants {
     ELEVES.forEach(([nr, g, a, y], i) => { const G = GROUPES[g], chef = this.chef[g] === i, prof = !!G.prof && chef, hag = !!G.hag, age = al(g, 1)*.7+al(i, 2)*.3, t = hag ? 1.72 : prof ? 1.14+.05*al(i, 3) : .84+.28*age, m = al(i, 4) < .72 ? Math.floor(al(g, 5)*4) : Math.floor(al(i, 6)*4), sil = Math.floor(al(i, 17)*4);
       this.E.aI.set([this.deb[i], nr, g, a], 4*i); this.E.aT.set([t, hag ? 1.02 : .96+.12*al(i, 7)+(G.v-1.1)*.35, this.rel[4*(this.deb[i]+nr-1)+3], G.lum && (chef || G.lum === 1) ? G.lum : 0], 4*i); this.E.aU.set([y, hag ? 1.2 : [.92, 1, 1.06, 1.12][sil], [-.06, 0, .05, .10][(sil+i)%4], G.L], 4*i); this.E.aId.set(hag ? [.04, .42, 4, .97] : [prof ? .95 : al(i, 8)*.92, al(i, 9), m, al(i, 10)], 4*i); this.prof.push(prof); this.hag.push(hag); });
     const M = this.mat = matiereEleve('promeneur2', LIEU, this.u, { apres: TISSU }), D = THREE.DynamicDrawUsage; this.L = [0, 1, 2].map(l => { const o = this.ajoute('niveau'+l, new THREE.Mesh(instances(geoEleve(l), this.vide(), D), M)); o.receiveShadow = true; return o; });
+    const nh = this.hag.filter(Boolean).length; this.H = [0, 1, 2].map(l => { const o = this.ajoute('hagrid'+l, new THREE.Mesh(instances(geoHagrid(l), this.vide(nh), D), M)); o.receiveShadow = true; return o; });          // Hagrid : same material and placement, own geometry
   }
-  vide() { return Object.fromEntries(Object.keys(this.E).map(k => [k, [4, new Float32Array(this.E[k].length)]])); }
+  vide(n) { return Object.fromEntries(Object.keys(this.E).map(k => [k, [4, new Float32Array(n ? 4*n : this.E[k].length)]])); }
   ombres() {          // two spots per person, on the ground: contact under the feet, and cast shadow away from the light source, only where the sun really reaches
     const g = new THREE.BufferGeometry(), p = [], i = []; for (const s of [0, 1]) { const b = p.length/3; p.push(-1, s, 0, 1, s, 0, 1, s, 1, -1, s, 1); i.push(b, b+2, b+1, b, b+3, b+2); } g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.map((_, k) => +(k%3 === 1))), 3)); g.setIndex(i);
     const m = equipe(new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'eleve_ombre' }), 'eleve_ombre2', { uniforms: this.u,
@@ -86,7 +92,7 @@ void main(){if(vK<.5){vec3 c=vV>.65?AMBRE*(.30+.40*uNuit):vV>.25?vec3(.03,.026,.
  float a=(1.-r)*(1.-r);gl_FragColor=vec4(cod(t*a*.12*vA),0.);}` });
     this.lum = this.ajoute('lumieres', new THREE.Mesh(g, m), 2);
   }
-  qualite(n) { this.n = n = va(n | 0, 0, 2); this.dans = GROUPES.map((g, i) => n > 0 || this.rang[i] < .4); this.tri = null; this.mom = -1; return this; }
+  qualite(n) { this.n = n = va(n | 0, 0, 2); this.dans = GROUPES.map((g, i) => !HUTTE[i] && (n > 0 || this.rang[i] < .4)); this.tri = null; this.mom = -1; return this; }
   // who must be there: the moment, winter (people stay near the doors, nobody on the benches) and bad weather (half as many people, under the galleries and porches first)
   veulent(m, hiver, pluie) {
     const c = MOM[m]; this.veut.fill(0); GROUPES.forEach((g, i) => { this.veut[i] = +(this.dans[i] && g.mo.includes(c) && (g.hiver === 0 || (g.hiver > 0) === hiver)); });
@@ -108,24 +114,26 @@ void main(){if(vK<.5){vec3 c=vV>.65?AMBRE*(.30+.40*uNuit):vV>.25?vec3(.03,.026,.
       const but = this.veut[g] && !(partent && pres && this.P[g] < .01 && !porte) ? 1 : 0;
       if (this.prem || !dt) this.P[g] = this.veut[g] && mo > 0 ? 1 : 0;
       else if (mo === 0) this.P[g] = this.veut[g] ? 1 : 0;
-      else if (!pres || porte) this.P[g] = va(this.P[g]+va(but-this.P[g], -dt/1.5, dt/1.5), 0, 1);
+      // R047 : a fade caught mid-way when the group comes close into view (camera move, moment switch, film camera light) used to freeze there, leaving a half-dithered ghost ;
+      // in view it now finishes, quickly (0.6 s), so anyone seen is either fully there or gone
+      else if (!pres || porte || (this.P[g] > 0 && this.P[g] < 1)) { const r = !pres || porte ? 1.5 : .6; this.P[g] = va(this.P[g]+va(but-this.P[g], -dt/r, dt/r), 0, 1); }
       this.sort[g] = +(!this.veut[g] && this.P[g] > .01);
       if (mo === 0 || this.P[g] < .004 || !vu || px < PX[2]) continue;
-      this.px[g] = px; gd[4*g] = s; gd[4*g+1] = av[3]; gd[4*g+2] = av[2]; gd[4*g+3] = this.P[g]*liss(PX[2], PX[2]*1.5, px); vis++; proche = Math.max(proche, px); cle = (cle*7+g*4+(px > PX[0] ? 0 : px > PX[1] ? 1 : 2)+1)%1000003;
+      this.px[g] = px; gd[4*g] = s; gd[4*g+1] = G.hag ? 0 : av[3]; gd[4*g+2] = av[2]; gd[4*g+3] = this.P[g]*liss(PX[2], PX[2]*1.5, px); vis++; proche = Math.max(proche, px); cle = (cle*7+g*4+(px > PX[0] ? 0 : px > PX[1] ? 1 : 2)+1)%1000003;
     }
     this.prem = false; this.visible = this.racine.visible = vis > 0; this.gt.needsUpdate = true; if (!vis) { this.ms += (performance.now()-t0-this.ms)*.05; return false; }
     cam.layers.enable(COUCHE); cle += hiver ? .5 : 0; this.u.uBag.value = liss(.55, .8, nuit)*.9; this.u.uLan.value = liss(.15, .5, nuit); if (cle !== this.tri) { this.tri = cle; this.trie(hiver); } this.lum.visible = this.lum.geometry.instanceCount > 0 && nuit > .12;
     this.ms += (performance.now()-t0-this.ms)*.05; if (this.calme) return false; this.cadence = proche > 14 ? 30 : 20; return true;
   }
   trie(hiver) {          // distributes the visible people among the three levels of detail; only when the distribution changes
-    const O = [...this.L, this.omb], N = [0, 0, 0, 0], K_ = Object.keys(this.E), gen = this.E.aGenre; const ordre = GROUPES.map((_, g) => g).filter(g => this.px[g] > 0).sort((a, b) => this.px[b]-this.px[a]);
+    const O = [...this.L, this.omb, ...this.H], N = [0, 0, 0, 0, 0, 0, 0], K_ = Object.keys(this.E), gen = this.E.aGenre; const ordre = GROUPES.map((_, g) => g).filter(g => this.px[g] > 0).sort((a, b) => this.px[b]-this.px[a]);
     for (const g of ordre) for (const e of this.membres[g]) {
       const hg = this.hag[e], long = hg ? .9 : al(e, 11) < .5 ? .45+.55*al(e, 12) : 0, co = hg ? 0 : this.prof[e] ? (al(e, 13) < .6 && !hiver ? 1 : 0) : hiver && al(e, 14) < .42 ? 2 : 0; gen.set([long, co, hg ? 0 : hiver ? +(al(e, 15) < .7) : +(al(e, 15) < .12), +(!hg && !this.prof[e] && al(e, 16) < .4)], 4*e);
-      const l = this.px[g] > PX[0] && N[0] < MAX0[this.n] ? 0 : this.px[g] > PX[1] ? 1 : 2; for (const q of [l, 3]) { const A_ = O[q].geometry.attributes; for (const k of K_) A_[k].array.set(this.E[k].subarray(4*e, 4*e+4), 4*N[q]); N[q]++; } }
+      const l = this.px[g] > PX[0] && N[0]+N[4] < MAX0[this.n] ? 0 : this.px[g] > PX[1] ? 1 : 2; for (const q of [hg ? 4+l : l, 3]) { const A_ = O[q].geometry.attributes; for (const k of K_) A_[k].array.set(this.E[k].subarray(4*e, 4*e+4), 4*N[q]); N[q]++; } }
     O.forEach((o, q) => { o.geometry.instanceCount = N[q]; o.visible = N[q] > 0; for (const k of K_) { const a = o.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, 4*N[q]); a.needsUpdate = N[q] > 0; } }); this.N = N;
   }
   // position (page frame) of member m of group g at the module's current time
   lieu(g, m = 0) { const G = GROUPES[g], e = this.membres[g][m] ?? this.membres[g][0], s = G.fixe ? 0 : avance(G, this.t, FREIN)[0], n = ELEVES[e][0], u = G.L > 0 ? va(s/G.L, 0, 1)*(n-1) : 0, a = 4*(this.deb[e]+Math.floor(u)), b = 4*(this.deb[e]+Math.min(n-1, Math.floor(u)+1)), f = u%1; return new THREE.Vector3(...[0, 1, 2].map(c => (this.rel[a+c]*(1-f)+this.rel[b+c]*f+ORIGINE[c])/K)); }
-  etat() { const T = [...this.L, this.omb].map(o => o.geometry.index.count/3); return { visibles: this.N?.slice(0, 3), triangles: this.N ? this.N.reduce((s, n, i) => s+n*T[i], 0) : 0, appels: this.racine.children.filter(o => o.visible).length, ms: this.ms, cadence: this.cadence, presents: GROUPES.reduce((s, g, i) => s+(this.P[i] > .5 ? g.n : 0), 0) }; }
+  etat() { const T = [...this.L, this.omb, ...this.H].map(o => o.geometry.index.count/3); return { visibles: this.N && [0, 1, 2].map(l => this.N[l]+this.N[4+l]), triangles: this.N ? this.N.reduce((s, n, i) => s+n*T[i], 0) : 0, appels: this.racine.children.filter(o => o.visible).length, ms: this.ms, cadence: this.cadence, presents: GROUPES.reduce((s, g, i) => s+(this.P[i] > .5 ? g.n : 0), 0) }; }
   dispose() { this.racine.removeFromParent(); for (const o of [...this.racine.children]) { o.geometry.dispose(); o.material.dispose(); } this.tex.dispose(); this.gt.dispose(); }
 }

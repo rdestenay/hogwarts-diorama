@@ -5,7 +5,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 export const NIVEAUX = [1, .82, .67, .54];
 export class Rendu {
   constructor(R) {
-    this.R = R; this.cibles = new Map(); this.w = this.h = 4; this.msaa = 4; this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .4, .55, 1); this.force = 0; this.expo = 1; this.flou = 0; this.mise = 3; this.fort = 1; this.dep = false; this.fl = null; this.noir = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.noir.needsUpdate = true;
+    this.R = R; this.cibles = new Map(); this.w = this.h = 4; this.msaa = 4; this.fxaa = false; this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .4, .55, 1); this.force = 0; this.expo = 1; this.flou = 0; this.mise = 3; this.fort = 1; this.dep = false; this.fl = null; this.noir = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.noir.needsUpdate = true;
     // extraction: 16 taps covering the whole footprint of the small target, weighted by 1/(1+luminance); soft knee. Fixed output size, whatever the resolution level.
     this.ex = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, s: { value: 1 }, p: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: COD + `\n#define KARIS ${new URLSearchParams(location.search).get('karis') ?? .12}\nvarying vec2 v;uniform sampler2D t;uniform float s;uniform vec2 p;void main(){vec3 a=vec3(0.);float w=0.;for(int i=0;i<4;i++)for(int j=0;j<4;j++){vec2 o=(vec2(float(i),float(j))-1.5)*.5;vec3 c=min(dec(texture2D(t,v+o*p).rgb),12.);float l=max(c.r,max(c.g,c.b)),k=exp(-dot(o,o)*.9)/(1.+KARIS*l);float e=clamp(l-s*.4,0.,s*1.2);e=max(e*e/(2.4*s),l-s);a+=c*max(e,0.)/max(l,1e-4)*k;w+=k;}gl_FragColor=vec4(a/w,1.);}` });
 
@@ -18,11 +18,17 @@ void main(){float z0=texture2D(d,v).r;F=f;if(F<0.){F=lin(texture2D(d,vec2(.5)).r
  float c0=coc(z0);vec4 o=texture2D(t,v);if(c0<.35){gl_FragColor=o;return;}
  vec3 a=o.rgb;float w=1.;float R=c0;for(int i=0;i<24;i++){float fi=float(i)+.5,r=sqrt(fi/24.),an=fi*2.39996;vec2 e=vec2(cos(an),sin(an))*r*R;float dr=length(e);vec2 u=v+e*px;float zs=texture2D(d,u).r;float cs=coc(zs);float ww=clamp(cs-dr+1.,0.,1.);if(lin(zs)<lin(z0)*.97)ww*=clamp(cs/max(c0,1e-3),0.,1.);a+=texture2D(t,u).rgb*ww;w+=ww;}
  gl_FragColor=vec4(a/w,1.);}` });
-    this.q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tS: { value: null }, tH: { value: null }, uH: { value: 0 }, uE: { value: 1 }, uA: { value: 0 }, uG: { value: new THREE.Vector4(1, 0, 0, 0) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: COD + `varying vec2 v;uniform sampler2D tS,tH;uniform float uH,uE,uA;uniform vec4 uG;
+    this.q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tS: { value: null }, tH: { value: null }, uH: { value: 0 }, uE: { value: 1 }, uA: { value: 0 }, uF: { value: 0 }, uPx: { value: new THREE.Vector2() }, uG: { value: new THREE.Vector4(1, 0, 0, 0) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: COD + `varying vec2 v;uniform sampler2D tS,tH;uniform float uH,uE,uA,uF;uniform vec2 uPx;uniform vec4 uG;
+// cheap edge smoothing for the low quality (no MSAA): works on the packed colours, which are already compressed to 0..1
+float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
+vec3 fx(){vec3 M=texture2D(tS,v).rgb;if(uF<.5)return M;vec2 p=uPx;vec3 a=texture2D(tS,v+vec2(-1.,-1.)*p).rgb,b=texture2D(tS,v+vec2(1.,-1.)*p).rgb,c=texture2D(tS,v+vec2(-1.,1.)*p).rgb,d=texture2D(tS,v+vec2(1.,1.)*p).rgb;
+ float lM=lu(M),lA=lu(a),lB=lu(b),lC=lu(c),lD=lu(d),mn=min(lM,min(min(lA,lB),min(lC,lD))),mx=max(lM,max(max(lA,lB),max(lC,lD)));if(mx-mn<max(.07,mx*.25))return M;
+ vec2 g=vec2(-((lA+lB)-(lC+lD)),(lA+lC)-(lB+lD));float r=1./(min(abs(g.x),abs(g.y))+max((lA+lB+lC+lD)*.03125,.0078));g=clamp(g*r,-8.,8.)*p;
+ vec3 q=.5*(texture2D(tS,v+g*(1./3.-.5)).rgb+texture2D(tS,v+g*(2./3.-.5)).rgb),w=q*.5+.25*(texture2D(tS,v-g*.5).rgb+texture2D(tS,v+g*.5).rgb);float lw=lu(w);return lw<mn||lw>mx?q:w;}
 // courbe de tons : pied léger, milieu droit (les aplats gardent leur couleur), épaule longue (la neige ne brûle pas)
 vec3 f(vec3 x){const float m=.20,l=.31,s0=m+l,s1=m+(1.-m)*l,cp=1./(1.-s1);vec3 w0=1.-smoothstep(0.,m,x),w2=step(s1,x);vec3 t=m*pow(x/m,vec3(1.15)),e=1.-(1.-s1)*exp(-cp*(x-s1));return mix(mix(x,t,w0),e,w2);}
-void main(){vec3 c=dec(texture2D(tS,v).rgb)+uH*texture2D(tH,v).rgb;c=clamp(c,0.,200.)*uE;
+void main(){vec3 c=dec(fx())+uH*texture2D(tH,v).rgb;c=clamp(c,0.,200.)*uE;
  // une lueur très vive vire au clair au lieu de rester d'une seule couleur ; puis étalonnage : uG = (saturation, vert vers olive, ombres bleues, lumières chaudes)
  float mx=max(c.r,max(c.g,c.b));c=mix(c,vec3(mx),.25*smoothstep(1.,7.,mx));c=f(c);float y=dot(c,vec3(.2126,.7152,.0722)),ve=max(0.,c.g-max(c.r,c.b));c+=ve*uG.y*vec3(.42,-.30,.06);c=mix(vec3(y),c,uG.x);c*=1.+uG.z*(1.-smoothstep(0.,.35,y))*vec3(-.10,-.01,.14)+uG.w*smoothstep(.25,.9,y)*vec3(.04,.008,-.06);c=clamp(c,0.,1.);
  c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));c*=1.-uA*smoothstep(.55,1.,v.y);float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;gl_FragColor=vec4(c+n/255.,1.);}` }));
@@ -49,6 +55,6 @@ void main(){vec3 c=dec(texture2D(tS,v).rgb)+uH*texture2D(tH,v).rgb;c=clamp(c,0.,
     const on = this.flou > 0; if (on !== this.dep) { this.dep = on; for (const c of this.cibles.values()) c.dispose(); this.cibles.clear(); }
     const R = this.R, c = this.cible(n), u = this.q.material.uniforms; R.setRenderTarget(c); R.render(scene, cam); const halo = this.force > .02;
     const src = on ? this.flouPasse(c, cam) : c;
-    if (halo) this.halo(c.texture); u.tS.value = src.texture; u.tH.value = halo ? this.bloom.renderTargetsHorizontal[0].texture : this.noir; u.uH.value = halo ? this.force*1.3 : 0; u.uE.value = this.expo; R.setRenderTarget(null); this.q.render(R); return c;
+    if (halo) this.halo(c.texture); u.tS.value = src.texture; u.tH.value = halo ? this.bloom.renderTargetsHorizontal[0].texture : this.noir; u.uH.value = halo ? this.force*1.3 : 0; u.uE.value = this.expo; u.uF.value = this.fxaa ? 1 : 0; u.uPx.value.set(1/src.width, 1/src.height); R.setRenderTarget(null); this.q.render(R); return c;
   }
 }

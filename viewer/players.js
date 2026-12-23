@@ -6,6 +6,7 @@ import { DUREE, CAPTURE, N, MOBILES, ORIGINE, ROT, ECHELLE, DONNEES } from './pl
 import { BUTS, PLACES } from './players/crowd.js';
 const COUCHE = 3, ALLURE = 1, PRES = 270, LOIN = 400, f1 = v => ({ value: v }), V = (x, y, z) => new THREE.Vector3(x, y, z);          // PRES, LOIN: distances (m) at which the match is fully there / absent, for a 42 degree field of view
 const CENTRE = V(...ORIGINE).add(V(-4*ROT[0], 14, 4*ROT[1]).multiplyScalar(ECHELLE)), RAYON = 74*ECHELLE, M = ECHELLE;
+const SC = 14.5, DC = 29;          // camera 35: moment shown first, length of one round (s)
 const lis = (a, b, x) => { x = Math.min(1, Math.max(0, (x-a)/(b-a))); return x*x*(3-2*x); };
 // ---------- geometry: three poses of the right arm (broom handle, arm outstretched, ball clutched)
 class Geo { constructor() { this.p = []; this.q = []; this.r = []; this.n = []; this.k = []; this.i = []; }
@@ -40,7 +41,27 @@ function geoJoueur() {
   g.nappe(16, 14, (u, v) => { const o = Math.pow(v, .85), l = .235+.20*o, a = u*(1.75-.75*o), y0 = .52-.36*o-.06*o*o, z0 = .28-1.42*o, h = .10+.02*Math.sin(v*3.1)-.02*o; return [Math.sin(a)*l, y0+(Math.cos(a)-.25)*h*1.2+Math.cos(u*9.4)*.022*o, z0+(1-Math.cos(a))*.05]; }, (u, v) => [2, u, v+1]);
   return g.fin();
 }
-function geoBalles() { const g = new Geo(); g.boule([0, 0, 0], [1, 1, 1], 8, 12, n => [0, n[0], n[1]]); for (const s of [-1, 1]) { const q = [[.7, 0, .15], [2.6, .5, .5], [4.6, .5, .1], [3.4, .2, -.5], [1.6, 0, -.4]].map(p => g.s([s*p[0], p[1], p[2]], [0, 1, 0], [1, p[0]/4.6, s])); for (let i = 1; i < 4; i++) g.i.push(q[0], q[i], q[i+1]); } return g.fin(); }
+// walking player seen in camera 35: long robe down to the ankles, hood, broom on the shoulder ; same kinds (aK.x) as geoJoueur, so the same colours
+function geoMarcheur() {
+  const g = new Geo(), K = s => (a, b) => [s, b, a]; let sd = 9; const al = () => (sd = sd*16807%2147483647)/2147483647;
+  for (const s of [-1, 1]) g.tube([[s*.10, .02, -.10, .05, .04], [s*.10, .05, .06, .055, .05], [s*.10, .16, -.03, .05]], 6, K(5));
+  g.nappe(22, 12, (u, v) => { const o = Math.pow(v, .8), a = u*2.55, l = .19+.23*o, f = 1+.07*o*Math.cos(a*6.); return [Math.sin(a)*l*f, 1.40-1.30*v+.03*Math.cos(a), -Math.cos(a)*(.10+.27*o)*f-.05*o]; }, (u, v) => [2, u, v+1]);
+  g.tube([[0, .10, .02, .30, .22], [0, .70, .02, .22, .15], [0, 1.30, .01, .18, .12], [0, 1.44, .0, .07, .06]], 10, (a, b) => [2, .3*Math.sin(b*6.283), a*.45]);
+  for (const s of [-1, 1]) g.tube([[s*.19, 1.33, 0, .085], [s*.27, 1.08, .02, .085], [s*.25, .86, .16, .10], [s*.24, .82, .20, .10]], 8, (a, b) => [6, b, a]);
+  g.boule([0, 1.40, -.08], [.17, .09, .13], 6, 10, n => [7, n[0], n[1]]); g.tube([[0, 1.40, -.12, .13, .09], [0, 1.25, -.20, .09, .05], [0, 1.10, -.25, .02]], 8, (a, b) => [7, b, -1]);
+  g.tube([[0, 1.44, .02, .06], [0, 1.54, .03, .055]], 7, K(10)); g.boule([0, 1.62, .04], [.088, .115, .10], 8, 12, () => [10, 0, 0]); g.boule([0, 1.645, .015], [.100, .110, .100], 8, 12, () => [11, 0, 0]);
+  const B = t => [.13+.10*t, 1.02+.62*t, .42-1.02*t]; g.tube([[...B(-.15), .018], [...B(.5), .02], [...B(1), .022]], 6, K(0)); g.tube([[...B(.98), .035], [...B(1.15), .10, .08], [...B(1.32), .09, .07], [...B(1.5), .012]], 8, K(1));
+  for (let i = 0; i < 8; i++) { const a = i/8*6.283, r = .05+al()*.05, c = Math.cos(a)*r, d = Math.sin(a)*r, q = (t, k) => { const b = B(t); return [b[0]+c*k, b[1]+d*k, b[2]+d*k*.6]; }; g.tube([[...q(1, .4), .010], [...q(1.2, 1.1), .010], [...q(1.5+al()*.12, 1.2), .003]], 3, K(1)); }
+  return g.fin();
+}
+// the Snitch seen close (cameras 41, 43, 46, 47): engraved gold that mirrors the sky, a dark horizon and the grass; thin veined wings
+const OR_VIF = `void main(){voile();vec3 n=normalize(vN3),v=normalize(uVif-cameraPosition);if(!gl_FrontFacing)n=-n;float al=1.;vec3 c;
+ if(vK.x>.5){float w=abs(vL.x),ne=smoothstep(.30,.0,abs(fract((vL.z+w*.35)*3.2)-.5)-.36);c=eclaire(vec3(.80,.72,.50),n,1.);al=mix(.62,.26,vK.y)*(.72+.28*ne);}
+ else{vec3 q=normalize(vL);float az=atan(q.z,q.y),s=q.x+.16*sin(az*3.),g1=abs(s)-.10,g2=abs(fract((az+q.x*1.9)*1.2732)-.5)-.45,k=max(smoothstep(.035,.0,abs(g1)),smoothstep(-.03,.03,g2)*smoothstep(.14,.24,abs(s))*smoothstep(.97,.80,abs(q.x)));
+  vec3 e=reflect(v,normalize(n+.10*k*q));float h=e.y;vec3 ci=mix(vec3(.60,.60,.55),vec3(.78,.82,.86),smoothstep(.1,.9,h)),so=mix(vec3(.05,.05,.035),vec3(.20,.19,.07),smoothstep(-.05,-.7,h));
+  c=mix(so,ci,smoothstep(-.06,.10,h))*vec3(1.,.74,.36)*.62+eclaire(vec3(.34,.20,.045),n,1.)*.55;c*=1.-.62*k;c+=uDirect*vec3(1.,.85,.55)*pow(max(dot(e,uAstre),0.),40.)*.5;}
+ gl_FragColor=vec4(cod(c*vT+vF3),al);}`;
+function geoBalles(a = 8, b = 12) { const g = new Geo(); g.boule([0, 0, 0], [1, 1, 1], a, b, n => [0, n[0], n[1]]); for (const s of [-1, 1]) { const q = [[.7, 0, .15], [2.6, .5, .5], [4.6, .5, .1], [3.4, .2, -.5], [1.6, 0, -.4]].map(p => g.s([s*p[0], p[1], p[2]], [0, 1, 0], [1, p[0]/4.6, s])); for (let i = 1; i < 4; i++) g.i.push(q[0], q[i], q[i+1]); } return g.fin(); }
 const inst = (g, o) => { for (const k in o) { const [n, d] = o[k]; g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(d), n)); g.instanceCount = d.length/n; } return g; };
 // ---------- common shader: reading trajectories (Catmull-Rom, like the check in joueurs.py)
 const VS = `uniform highp sampler2D uTr;uniform float uT,uVoile;const float M=${M};const vec3 ORI=vec3(${ORIGINE.map(v => v.toFixed(7))});const vec2 RT=vec2(${ROT.map(v => v.toFixed(7))});
@@ -53,7 +74,7 @@ float onde(float k,float ph){return sin(uT*floor(k*${(DUREE/120).toFixed(4)}+.5)
 const FS = `uniform float uVoile;
 vec3 eclaire(vec3 c,vec3 n,float creux){float d=dot(n,uAstre);return c*((mix(uAmbBas,uAmbHaut,n.y*.5+.5)+vec3(.24,.155,.08)*uNuit*(.7-.3*n.y))*creux+uDirect*(.8*max(d,0.)+.2*max(d*.5+.5,0.)*creux));}
 void voile(){if(uVoile<.999){vec2 p=floor(gl_FragCoord.xy);float s=fract(52.9829*fract(dot(p,vec2(.06711056,.00583715))));if(s>=uVoile)discard;}}`;
-const matiere = (u, vs, fs, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, ...u }, vertexShader: CIEL + VS + vs, fragmentShader: BRUIT + CIEL + FS + fs, toneMapped: false, side: THREE.DoubleSide, ...o });
+const matiere = (u, vs, fs, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, ...u }, vertexShader: '#define SOMMET\n' + CIEL + VS + vs, fragmentShader: BRUIT + CIEL + FS + fs, toneMapped: false, side: THREE.DoubleSide, ...o });
 // 3 x 5 digits for the numbers
 const CHIFFRES = [0b111101101101111, 0b010110010010111, 0b111001111100111, 0b111001111001111, 0b101101111001001, 0b111100111001111, 0b111100111101111, 0b111001001010010, 0b111101111101111, 0b111101111001111];
 export class Joueurs {
@@ -61,7 +82,7 @@ export class Joueurs {
   constructor(scene, opts = {}) {
     this.calme = opts.calme ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches); this.t = opts.debut ?? 3; this.cadence = 0; this.visible = false; this.racine = new THREE.Group(); this.racine.name = 'joueurs'; this.racine.matrixWorldAutoUpdate = false; this.racine.visible = false; scene.add(this.racine);
     const s = atob(DONNEES), o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); const e = new Int16Array(o.buffer), f = new Float32Array(e.length), mi = e.length/2; for (let i = 0; i < e.length; i++) f[i] = i < mi ? e[i]/256 : e[i]/32767;
-    this.tex = new THREE.DataTexture(f, N, MOBILES*2, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; this.u = { uTr: f1(this.tex), uT: f1(0), uVoile: f1(1), uPix: f1(900) }; this.fr = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sph = new THREE.Sphere(CENTRE, RAYON); this.joueurs(); this.balles(); this.ombres(); this.eclat(); this.sillages(); this.public(); this.jets(); this.qualite(opts.qualite ?? 1);
+    this.tex = new THREE.DataTexture(f, N, MOBILES*2, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; this.u = { uTr: f1(this.tex), uT: f1(0), uVoile: f1(1), uPix: f1(900) }; this.fr = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sph = new THREE.Sphere(CENTRE, RAYON); this.joueurs(); this.balles(); this.ombres(); this.eclat(); this.sillages(); this.public(); this.jets(); this.marche(); this.qualite(opts.qualite ?? 1);
   }
   ajoute(nom, o, ordre = 0) { o.name = 'joueurs_'+nom; o.frustumCulled = false; o.layers.set(COUCHE); o.renderOrder = ordre; o.matrixAutoUpdate = false; this.racine.add(o); this[nom+'M'] = o; }
   joueurs() {
@@ -94,6 +115,11 @@ void main(){vec4 l=lieu(int(aI.x+.5));float a=uT*${(2*Math.PI/DUREE*260).toFixed
       `varying vec3 vK,vN3,vF3,vT,vL;flat varying float vS;void main(){voile();vec3 n=normalize(vN3);if(!gl_FrontFacing)n=-n;vec3 c=vS<.5?vec3(.28,.035,.022)*(1.-.55*smoothstep(.10,.05,min(abs(vL.x),abs(vL.y)))):vS<1.5?vec3(.030,.028,.030):vK.x>.5?vec3(.75,.66,.42):vec3(.85,.55,.10);vec3 r=eclaire(c,n,1.);vec3 h=normalize(uAstre+vec3(0.,.4,0.));r+=uDirect*pow(max(dot(n,h),0.),24.)*(vS<.5?.05:.35);gl_FragColor=vec4(cod(r*vT+vF3),1.);}`);
     this.ajoute('balles', new THREE.Mesh(inst(geoBalles(), { aI: [3, [14, .17, 0, 15, .14, 1, 16, .14, 1, 17, .055, 2]] }), m));
   }
+  // The Snitch where a film shot shows it. p: world position (or null), taille: radius in world units; vide: no match and empty stands (training scenes)
+  vifFilm(p, taille = 1, vide = false) {
+    if (!this.vifM) { const m = this.ballesM.material, u = { ...m.uniforms, uVif: { value: new THREE.Vector3() }, uTa: f1(1) }; this.uVif = u; const n = new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'uniform vec3 uVif;uniform float uTa;\n' + m.vertexShader.replace('monde(l.xyz+p*aI.y)', 'uVif+tourneS(p*uTa)*M').replace('float a=uT', 'float a=.02*uT'), fragmentShader: 'uniform vec3 uVif;\n' + m.fragmentShader.replace(/void main\(\)\{[\s\S]*$/, OR_VIF), toneMapped: false, side: THREE.DoubleSide, transparent: true }); this.ajoute('vif', new THREE.Mesh(inst(geoBalles(18, 28), { aI: [3, [17, .055, 2]] }), n)); }
+    this.vifM.visible = !!p; if (p) { this.uVif.uVif.value.copy(p); this.uVif.uTa.value = taille/M; } if (this.vide !== vide) { this.vide = vide; this.qualite(this.n); }
+  }
   ombres() {          // soft spots on the lawn, in the direction of the celestial body
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), 3)); g.setIndex([0, 2, 1, 0, 3, 2]); inst(g, { aI: [1, Array.from({ length: 14 }, (_, i) => i)] });
     this.ajoute('ombres', new THREE.Mesh(g, matiere(this.u, `attribute float aI;varying vec2 vP;varying float vO;void main(){int e=int(aI+.5);vec4 l=lieu(e),c=cap(e);vec3 s=vec3(RT.x*uAstre.x-RT.y*uAstre.z,uAstre.y,RT.y*uAstre.x+RT.x*uAstre.z);vec3 o=l.xyz-s*(l.y-.3)/max(s.y,.08);vec2 d=normalize(c.xz),q=vec2(-d.y,d.x);float f=1.+l.y*.02;vec2 p=q*position.x*.55*f+d*(position.z*1.25*f-.2);vP=position.xz;vO=smoothstep(.10,.22,s.y)*(1.-uCouvert)*smoothstep(0.,.5,max(uDirect.r,uDirect.g))/f;
@@ -107,20 +133,42 @@ void main(){vec4 l=lieu(int(aI.x+.5));float a=uT*${(2*Math.PI/DUREE*260).toFixed
       `varying float vO;varying vec3 vC;void main(){vec2 p=gl_PointCoord*2.-1.;float a=max(0.,1.-length(p)),c=a*a*a+.6*max(0.,1.-abs(p.x)*9.)*a+.6*max(0.,1.-abs(p.y)*9.)*a;vec3 l=vC*c*vO;if(l.r<.004)discard;vec3 e=cod(l*2.2);gl_FragColor=vec4(e,e.r);}`, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })), 2);
     this.avant = R => { const t = R.getRenderTarget(); this.u.uPix.value = t ? t.height : R.domElement.height; }; this.eclatM.onBeforeRender = this.avant;
   }
-  qualite(n) { this.n = n = Math.max(0, Math.min(2, n | 0)); this.ombresM.visible = n > 0; this.eclatM.visible = n > 0; this.sillagesM.visible = n > 0; this.jetsM.material.uniforms.uPas.value = [12, 20, 30][n]; this.publicM.geometry.instanceCount = Math.round(this.places*[.5, .8, 1][n]); return this; }
+  // camera 35 : the two teams walk out of the tunnel in two files, red on the left, yellow on the right ; the match is hidden meanwhile. uC = seconds since the first one left the tunnel, one round lasts DC seconds
+  marche() {
+    const num = [4, 5, 6, 2, 3, 9, 1, 4, 7, 8, 6, 5, 2, 1], I = [], L = []; for (let i = 0; i < 14; i++) { I.push(i, i < 7 ? 0 : 1, i%7, num[i]); L.push((i*.43+.62)%1, (i*.61+.2)%1, (i*.83)%1, .97+.08*((i*.47)%1)); }
+    this.uC = f1(SC);
+    const m = matiere({ ...this.u, uC: this.uC }, `uniform float uC;attribute vec3 aK;attribute vec4 aI,aL;varying vec3 vK,vN3,vF3,vT,vL;flat varying vec4 vI,vA;
+void main(){bool g=aI.y<.5;float s=1.15*uC-aI.z*1.75-(g?0.:.55)-.35*aL.z,x=33.5-s,ph=s*4.3+aL.x*6.28;
+ float y=mix(.12,.88,clamp((x-26.)/1.45,0.,1.)),z=(g?.95:-.95)+(aL.y-.5)*.5+(g?.5:-.5)*(1.-smoothstep(16.,26.,x))*aL.x;vec3 p=position;
+ if(s<0.||x<4.){gl_Position=vec4(0.,0.,2.,1.);return;}
+ if(aK.x>1.5&&aK.x<2.5&&aK.z>1.){float w=(aK.z-1.)*(aK.z-1.);p.x+=w*(.05*sin(ph)+.03*sin(ph*2.+aK.y*4.));p.z-=w*(.10+.05*sin(ph*2.+aK.y*3.));}
+ if(aK.x>4.5&&aK.x<5.5)p.z+=.16*sin(ph)*sign(p.x);
+ float t=.16*(aL.x-.5)+.04*sin(ph),c=cos(t),d=sin(t);p.xz=vec2(c*p.x+d*p.z,-d*p.x+c*p.z);vec3 n=vec3(c*normal.x+d*normal.z,normal.y,-d*normal.x+c*normal.z);p*=aL.w;p.y+=.025*abs(sin(ph));
+ vec3 P=vec3(x-p.z,y+p.y,z+p.x),W=monde(P),q=W-cameraPosition;vN3=tourneS(vec3(-n.z,n.y,n.x));vF3=brume(vec3(0.),q,cameraPosition.y);vT=brume(vec3(1.),q,cameraPosition.y)-vF3;vK=aK;vL=position;vI=aI;vA=aL;gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`, '');
+    m.fragmentShader = this.joueursM.material.fragmentShader; this.ajoute('cortege', new THREE.Mesh(inst(geoMarcheur(), { aI: [4, I], aL: [4, L] }), m)); this.cortegeM.visible = false;
+    // trodden snow: the ring track and the halfway line, brown through the snow (winter only)
+    const g = new THREE.BufferGeometry(), v = [], k = [], ix = [], ruban = (n, f, l) => { const o = v.length/3; for (let i = 0; i <= n; i++) { const a = f(i/n), b = f(i/n+.001), dx = b[0]-a[0], dz = b[1]-a[1], e = Math.hypot(dx, dz); for (const c of [-1, 1]) { v.push(a[0]-dz/e*c*l, .15, a[1]+dx/e*c*l); k.push(c, a[0], a[1]); } if (i < n) ix.push(o+2*i, o+2*i+1, o+2*i+2, o+2*i+2, o+2*i+1, o+2*i+3); } };
+    ruban(40, t => { const a = (t-.5)*.7; return [-3.528+29.19*Math.cos(a), 58.36*Math.sin(a)]; }, .42); ruban(20, t => [25.3-24*t, 0], .34); for (let i = 0; i < 6; i++) { const o = v.length/3, x0 = 26+i*.29, x1 = i < 5 ? x0+.29 : 31.5, y = i < 5 ? .19+i*.17 : .93, w = i < 5 ? 1.7 : 1.95; for (const [x, z] of [[x0, -w], [x1, -w], [x1, w], [x0, w]]) { v.push(x, y, z); k.push(z/w, i < 5 ? i/5 : .5, 99); } ix.push(o, o+2, o+1, o, o+3, o+2); }          // steps and tunnel floor: trodden dark
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(k), 3)); g.setIndex(ix);
+    this.ajoute('traces', new THREE.Mesh(g, matiere(this.u, `attribute vec3 aK;varying vec3 vK,vL,vF3,vT;void main(){vK=aK;vL=position;vec3 W=monde(position),q=W-cameraPosition;vF3=brume(vec3(0.),q,cameraPosition.y);vT=brume(vec3(1.),q,cameraPosition.y)-vF3;gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`,
+      `varying vec3 vK,vL,vF3,vT;void main(){float n=bruit(vL*vec3(3.1,1.,3.1))*.6+bruit(vL*vec3(9.,1.,9.)+7.)*.4,a=smoothstep(1.05,.45,abs(vK.x)+(n-.5)*1.1)*(.55+.45*n)*.85*smoothstep(.2,.7,uNeige)*uVoile;bool so=vK.z>90.;if(so)a=smoothstep(1.08,.80,abs(vK.x)+(n-.5)*.35)*(.80+.2*n)*smoothstep(.2,.7,uNeige)*uVoile;if(a<.01)discard;vec3 c=so?mix(vec3(.055,.050,.046),vec3(.13,.115,.10),n):mix(vec3(.20,.145,.09),vec3(.40,.33,.25),n);gl_FragColor=vec4(cod(eclaire(c,normalize(vec3(0.,1.,0.)),1.)*vT+vF3),a);}`, { transparent: true, depthWrite: false })), 1); this.tracesM.visible = false;
+  }
+  cortege(oui, fige = false) { this.fige = fige; if (this.sort === !!oui) return; this.sort = !!oui; if (oui) this.uC.value = SC; this.cortegeM.visible = this.tracesM.visible = this.sort; this.qualite(this.n); }
+  qualite(n) { this.n = n = Math.max(0, Math.min(2, n | 0)); this.ombresM.visible = n > 0; this.eclatM.visible = n > 0; this.sillagesM.visible = n > 0; this.jetsM.material.uniforms.uPas.value = [12, 20, 30][n]; this.publicM.geometry.instanceCount = Math.round(this.places*[.5, .8, 1][n]); if (this.sort || this.vide) for (const k of ['joueurs', 'balles', 'ombres', 'eclat', 'sillages', 'public', 'jets']) this[k+'M'].visible = false; else for (const k of ['joueurs', 'balles', 'public', 'jets']) this[k+'M'].visible = true; return this; }
   sillages() {          // air streak behind fast players: ribbon that follows their past trajectory
     const K = 14, g = new THREE.InstancedBufferGeometry(), p = [], i = []; for (let a = 0; a <= K; a++) { p.push(a/K, -1, 0, a/K, 1, 0); if (a < K) i.push(2*a, 2*a+1, 2*a+2, 2*a+2, 2*a+1, 2*a+3); } g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setIndex(i); inst(g, { aI: [1, Array.from({ length: 14 }, (_, i) => i)] });
     this.ajoute('sillages', new THREE.Mesh(g, matiere(this.u, `attribute float aI;varying vec2 vP;varying float vO;void main(){int e=int(aI+.5);float a=position.x*.55;vec3 A=lieuA(e,uT-a).xyz,B=lieuA(e,uT-a-.03).xyz,d=A-B;vec3 o=monde(A-normalize(d+1e-6)*1.5),q=normalize(cross(tourneS(d)+1e-7,o-cameraPosition));vP=position.xy;float loin=distance(o,cameraPosition)/M*2.6/projectionMatrix[1][1];vO=smoothstep(20.,36.,vive(e))*(1.+.9*smoothstep(60.,260.,loin));gl_Position=projectionMatrix*viewMatrix*vec4(o+q*position.y*(.10+.22*position.x+.0016*loin*smoothstep(30.,120.,loin))*M,1.);}`,
       `varying vec2 vP;varying float vO;void main(){float a=(1.-vP.x)*smoothstep(0.,.08,vP.x)*(1.-vP.y*vP.y)*.20*vO*uVoile;if(a<.004)discard;vec3 c=cod(uAmbHaut*.8+uDirect*.35);gl_FragColor=vec4(c*a,a);}`, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })), 2);
   }
   jets() {          // the capture: columns of fire and pink powder that light up in a wave along the edge of the stands. Volume computed by ray marching in each column (density, shadow, fire light), no particles.
-    const L = []; let sd = 11; const al = () => (sd = sd*16807%2147483647)/2147483647, t0 = CAPTURE+.35, lac = [-29, -23.6, -20, -16.4, -12.8, -9.2, -5.6, -2, 2, 5.6, 9.2, 12.8, 16.4, 20, 23.6, 29];
-    for (const a of lac) { const c = a*Math.PI/180, r = Math.abs(a) < 4 ? 105.6 : 105.5, y = Math.abs(a) < 4 ? 17.5 : 15.6; L.push(44-r*Math.cos(c), y, r*Math.sin(c), t0+(a+29)/58*1.9); }
-    for (const [x, y, z] of [[51.3, 13.4, 53], [53, 13.4, 47.5], [54.6, 13.4, 42], [59.9, 15.9, 28], [59.9, 15.9, 21.5], [59.9, 15.9, 9], [59.9, 15.9, -9], [59.9, 15.9, -15.2], [59.9, 15.9, -21.5], [59.9, 15.9, -28], [54.6, 13.4, -42], [53, 13.4, -47.5], [51.3, 13.4, -53]]) L.push(x, y, z, t0+(53-z)/106*1.9);
+    // feet on the back rail of the two stands (quidditch_3d/stade.py : pt_lac and pt_col at depth D_T-.15, height HB) ; angles read on the film frame of camera 36
+    const L = []; let sd = 11; const al = () => (sd = sd*16807%2147483647)/2147483647, t0 = CAPTURE+.35, G = Math.PI/180, HB = 14.7;
+    const lac = (a, t) => L.push(55.17-106.16*Math.cos(a*G), HB+(Math.abs(a) < 4 ? 1.9 : 0), 106.16*Math.sin(a*G), t), col = (u, t) => L.push(-3.53+47.49*Math.cos(u*G), HB, 76.66*Math.sin(u*G), t);
+    for (let i = 0; i < 16; i++) lac(-22.3+45*i/15, t0+i/15*1.9);
+    for (let i = 0; i < 13; i++) col(34-69*i/12, t0+i/12*1.9);
     this.jetsT = L.filter((_, i) => i%4 === 3);
     // capture scene : 10 evenly spaced jets per side, lit one after the other (w >= 500 marks them ; the vertex shader shows only one family at a time)
-    const ZS = [-53, -47.5, -42, -28, -21.5, -15.2, -9, 9, 21.5, 28, 42, 47.5, 53], XS = [51.3, 53, 54.6, 59.9, 59.9, 59.9, 59.9, 59.9, 59.9, 59.9, 54.6, 53, 51.3], YS = [13.4, 13.4, 13.4, 15.9, 15.9, 15.9, 15.9, 15.9, 15.9, 15.9, 13.4, 13.4, 13.4], itp = (z, T) => { let k = 0; while (k < ZS.length-2 && z > ZS[k+1]) k++; return T[k]+(T[k+1]-T[k])*(z-ZS[k])/(ZS[k+1]-ZS[k]); };
-    for (let i = 0; i < 10; i++) { const a = 29-58*i/9, c = a*Math.PI/180, z = -50+100*i/9; L.push(44-105.5*Math.cos(c), 15.6, 105.5*Math.sin(c), 1000+t0+i*.25); L.push(itp(z, XS), itp(z, YS), z, 1000+t0+i*.25); }
+    for (let i = 0; i < 10; i++) { lac(20.5-4.75*i, 1000+t0+i*.25); col(-35.5+7.5*i, 1000+t0+i*.25); }
     const A = []; for (let i = 0; i < L.length/4; i++) A.push(al(), .84+.30*al(), al());
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); inst(g, { aJ: [4, L], aG: [3, A] });
     this.ajoute('jets', new THREE.Mesh(g, matiere({ ...this.u, uPas: f1(14), uJH: f1(1), uJL: f1(1), uSc: f1(0) }, `uniform float uJH,uSc;attribute vec4 aJ;attribute vec3 aG;flat varying vec3 vG,vO0,vDer;flat varying float vAge;varying vec3 vD,vF3,vT;
@@ -176,7 +224,7 @@ void main(){vec2 p=vP;float y=p.y-.42*vL*.62,te=length((p-vec2(0.,.80+.26*vL))*v
   // dt: seconds since the previous frame; returns true if the match is visible and moving; this.cadence = useful frames per second
   maj(t, dt, ambiance, cam) {
     const z = cam.projectionMatrix.elements[5]/2.6, v = 1-lis(PRES*z, LOIN*z, Math.max(0, cam.position.distanceTo(CENTRE)/M-40)); this.cadence = 0; this.visible = this.racine.visible = v > .01 && this.fr.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).intersectsSphere(this.sph);
-    if (!this.calme) this.t = (this.t+Math.min(Math.max(dt || 0, 0), .25)*ALLURE)%DUREE; if (this.relance && !this.calme && this.t > CAPTURE+14 && this.t < CAPTURE+30) { this.t = 3; this.relance = false; } if (!this.visible) return false; cam.layers.enable(COUCHE); this.u.uT.value = this.t; this.joie(); this.u.uVoile.value = v; if (this.calme) return false; this.cadence = 30; return true;
+    if (!this.calme) this.t = (this.t+Math.min(Math.max(dt || 0, 0), .25)*ALLURE)%DUREE; if (this.relance && !this.calme && this.t > CAPTURE+14 && this.t < CAPTURE+30) { this.t = 3; this.relance = false; } if (!this.visible) return false; cam.layers.enable(COUCHE); this.u.uT.value = this.t; this.joie(); this.u.uVoile.value = v; if (this.calme) return false; if (this.sort && !this.fige) this.uC.value = (this.uC.value+Math.min(Math.max(dt || 0, 0), .25))%DC; this.cadence = 30; return true;
   }
   joie() { const j = [0, 0], t = this.t, f = (d, l) => lis(0, .6, d)*(1-lis(l*.5, l, d)); for (const [x, e] of BUTS) j[e] = Math.max(j[e], f(t-x, 5.5)); j[0] = Math.max(j[0], f(t-CAPTURE, 17)); let l = 0; if (t > CAPTURE && t < CAPTURE+5) for (const x of this.jetsT) { const a = t-x; l += lis(0, .05, a)*(1-lis(1.05, 1.95, a)); } this.uJoie.value.set(j[0], j[1], l/this.jetsT.length); }
   // restart the capture sequence : the pink jets rise about 3.5 s later (s = seconds already played, for captures) ; nothing under reduced motion or on the lowest quality ; once the powder has cleared the match starts again from the beginning

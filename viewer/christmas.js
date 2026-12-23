@@ -17,6 +17,18 @@ const PORTES = [
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), Z = V(0, 0, 1), CHATEAU = [.42, -.12];
 let sd = 7; const al = () => (sd = sd*16807%2147483647)/2147483647;
 const WARM = [1, .56, .22];
+// path of a string of lights on a drawn fir (model space) : it follows the edge of each skirt, then climbs to the next one. The radius is read on the triangles of the fir, so nothing floats beside it.
+const CHEMINS = new Map();
+function guirlande(geo, v) {
+  if (CHEMINS.has(geo)) return CHEMINS.get(geo);
+  const P = geo.attributes.position.array, I = geo.index.array, NY = 60, NA = 40, R = new Float32Array(NY*NA), T = [], pt = [0, 0, 0];
+  for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i]*3, I[i+1]*3, I[i+2]*3]; for (let u = 0; u <= 14; u++) for (let w = 0; w <= 14-u; w++) { const k = u/14, l = w/14, o = 1-k-l; for (let j = 0; j < 3; j++) pt[j] = P[a+j]*o+P[b+j]*k+P[c+j]*l; const y = Math.floor(pt[1]*NY), r = Math.hypot(pt[0], pt[2]), g = Math.floor((Math.atan2(pt[2], pt[0])/6.2831853+1)*NA)%NA; if (y >= 0 && y < NY && r > R[y*NA+g]) R[y*NA+g] = r; } }
+  const moy = y => { let s = 0; for (let g = 0; g < NA; g++) s += R[y*NA+g]; return s/NA; }, pr = [...Array(NY)].map((_, y) => moy(y));
+  for (let y = 2; y < NY-3; y++) if (pr[y] > .08 && pr[y] >= pr[y-1] && pr[y] > pr[y+1] && pr[y] >= pr[y-2] && pr[y] > pr[y+2]) T.push(y);
+  const ray = (y, a) => { const f = ((a/6.2831853)%1+1)%1*NA-.5, g0 = Math.floor(f), t = f-g0, yy = Math.max(0, Math.min(NY-1, Math.floor(y*NY))); let r = 0; for (const [g, w] of [[g0, 1-t], [g0+1, t]]) { let m = 0; for (let d = -1; d < 2; d++) m = Math.max(m, R[Math.max(0, Math.min(NY-1, yy+d))*NA+(g+NA)%NA]); r += m*w; } return r; };
+  const out = [], n = 26; for (let e = 0; e < T.length; e++) { const y0 = (T[e]+.7)/NY, y1 = e < T.length-1 ? (T[e+1]+.7)/NY : y0; for (let i = 0; i < n; i++) { const u = i/n, m = Math.max(0, (u-.78)/.22), y = y0+(y1-y0)*m, a = v+(e+u)*6.2831853, r = ray(y, a); if (r > .02) out.push([Math.cos(a)*r, y, Math.sin(a)*r]); } }
+  CHEMINS.set(geo, out); return out;
+}
 
 export class Noel {
   constructor(scene) {
@@ -64,23 +76,28 @@ export class Noel {
     this.etoile = [base.clone().addScaledVector(UP, (H*.995)*M), 1]; this.lampes.push(this.etoile);
     return out;
   }
-  // firs around the castle: a third of the conifers within about 150 m, a spiral of warm points on each. liste : [x, y, z, hauteur, rayon] (world units)
+  // firs around the castle: a third of the conifers within about 150 m, a cable with small warm bulbs lying on each. liste : coniferes() of arbres.js (world units)
   arbres(liste) {
     if (this.firs) { this.groupe.remove(this.firs); this.firs.geometry.dispose(); this.firs.dispose(); this.firs = null; }
-    this.lampesA = [];
-    let n = 0; for (const [x, y, z, H, R] of liste) { if (Math.hypot(x-CHATEAU[0], z-CHATEAU[1]) > 150*M || H < 6*M) continue; if (((n++*2654435761)>>>0)/4294967296 > .34) continue;
-      const N = Math.round(10+H/M*.9); for (let i = 0; i < N; i++) { const f = .14+.7*i/N, a = i*.9+x*50, r = R*.78*Math.pow(1-f, .9)+.5*M; this.lampesA.push(V(x+Math.cos(a)*r, y+f*H, z+Math.sin(a)*r)); } if (this.lampesA.length > 2200) break; }
-    this.firs = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), this.matL, this.lampesA.length + this.lampes.length); this.firs.frustumCulled = false; this.firs.raycast = () => {};
+    if (this.fils) { this.groupe.remove(this.fils); this.fils.geometry.dispose(); this.fils = null; }
+    this.lampesA = []; const F = [];          // F : segments of the cable
+    let n = 0; for (const [x, y, z, H, R, v, A, geo] of liste) { if (Math.hypot(x-CHATEAU[0], z-CHATEAU[1]) > 150*M || H < 6*M || !geo || guirlande(geo, v).length < 100) continue;          /* only the firs with at least four tiers : a single ring of bulbs looked lost on the plain cones (user, 22/12) */
+      if (((n++*2654435761)>>>0)/4294967296 > .34) continue;
+      const mo = (p, d) => V(x+A[0]*p[0]+A[3]*p[1]+A[6]*p[2], y+A[4]*p[1], z+A[2]*p[0]+A[5]*p[1]+A[8]*p[2]).addScaledVector(V(p[0]*A[0]+p[2]*A[6], 0, p[0]*A[2]+p[2]*A[8]).normalize(), d);
+      const Q = guirlande(geo, v), W = Q.map(p => mo(p, .05*M)); let s = 0, suiv = .3*M; const pas = Math.max(1.05*M, H*.085);
+      for (let i = 1; i < W.length; i++) { F.push(W[i-1], W[i]); const l = W[i].distanceTo(W[i-1]); while (suiv <= s+l) { this.lampesA.push(W[i-1].clone().lerp(W[i], (suiv-s)/l)); suiv += pas; } s += l; } if (this.lampesA.length > 5200) break; }
+    if (F.length) { const P = new Float32Array(F.length*3); F.forEach((p, i) => p.toArray(P, 3*i)); this.fils = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(P, 3)), new THREE.LineBasicMaterial({ color: 0x16241b })); this.fils.frustumCulled = false; this.fils.raycast = () => {}; this.groupe.add(this.fils); }
+    this.firs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), this.matL, this.lampesA.length + this.lampes.length); this.firs.frustumCulled = false; this.firs.raycast = () => {};
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = .17*M; let i = 0;
     for (const l of this.lampes) { m.compose(l[0], q, V(e*l[1], e*1.2*l[1], e*l[1])); this.firs.setMatrixAt(i++, m); }
     this.etoileI = this.lampes.indexOf(this.etoile);
     { const p = this.etoile[0], b = .55*M; m.compose(p.clone().addScaledVector(UP, .3*M), q, V(b, b*1.5, b*.4)); this.firs.setMatrixAt(this.etoileI, m); }
-    this.nPorte = i; for (const p of this.lampesA) { const f = .17*M; m.compose(p, q, V(f, f*1.2, f)); this.firs.setMatrixAt(i++, m); }
+    this.nPorte = i; for (const p of this.lampesA) { const f = .115*M; m.compose(p, q, V(f, f*1.25, f)); this.firs.setMatrixAt(i++, m); }
     this.groupe.add(this.firs); this.firs.instanceMatrix.needsUpdate = true;
   }
-  // k : 0 winter, 1 Christmas (eased by the page) ; nuit : 0 day, 1 night. Lights are almost invisible by day, soft at dusk, warm at night. No flicker.
+  // k : 0 winter, 1 Christmas (eased by the page) ; nuit : 0 day, 1 night. Lights are small and pale by day, soft at dusk, warm at night. No flicker.
   maj(k, nuit) {
     const v = k > .5, change = v !== this.groupe.visible; this.k = k; this.groupe.visible = v; if (!v) return change;
-    const i = .12+.62*Math.pow(nuit, 1.3); this.matL.color.setRGB(WARM[0]*i, WARM[1]*i, WARM[2]*i); return change;
+    const j = Math.pow(nuit, 1.3), i = .12+.62*j, d = 1-j; this.matL.color.setRGB(WARM[0]*i+.62*d, WARM[1]*i+.50*d, WARM[2]*i+.30*d); return change;
   }
 }

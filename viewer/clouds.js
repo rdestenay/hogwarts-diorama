@@ -23,8 +23,9 @@ function forme(graine, large) {
 }
 // [azimuth (°, same convention as the sun), base height (°), distance, half-width, shape, rank (appears when the coverage exceeds it)]
 // opening view (camera at -55°, looking toward 125°, title at top right around 92-103°): a large one on the left, a small one in the middle, a low one on the right under the title
-const PLACE = [[150, -1.5, 17, 2.3, 0, 0], [132, -.5, 20, 1.0, 1, .05], [106, -1.4, 16, 1.3, 2, .02], [170, -.3, 19, 1.2, 3, .28],
+const PLACE = [[150, 2.5, 17, 1.8, 0, 0], [136, 5.2, 20, .75, 1, .05], [104, 2.7, 16, 1.3, 2, .02], [170, -.3, 19, 1.2, 3, .28],
   [20, 6, 15, 2.2, 1, .08], [62, 9, 14, 1.8, 4, .12], [205, 5, 16, 2.4, 2, .10], [252, 8, 15, 2.0, 0, .18], [300, 5, 17, 2.6, 3, .14], [338, 10, 14, 1.7, 5, .22],
+  [166, 9.5, 16, 1.5, 2, .04], [176, 7.5, 19, .8, 1, .10],          // left part of the sky of cameras 1, 8 and 9
   [85, 26, 11, 1.6, 4, .30], [230, 32, 10, 1.5, 5, .34], [10, 38, 9, 1.4, 1, .40], [165, 30, 10, 1.6, 2, .45],
   [118, 8.5, 18, 1.8, 5, .55], [190, 12, 15, 2.2, 0, .5], [40, 16, 13, 2.0, 3, .58], [280, 18, 13, 2.1, 4, .62], [140, 14, 16, 2.0, 1, .7], [320, 22, 11, 1.8, 2, .75], [95, 12, 17, 1.9, 0, .82], [255, 28, 10, 1.7, 3, .9]];
 const VS = `attribute vec4 aP,aQ;uniform float uAng,uCouv;uniform vec3 uC;varying vec3 vN,vW;varying float vH;
@@ -34,9 +35,9 @@ void main(){float k=smoothstep(aQ.z,aQ.z+.15,uCouv),sc=aP.w*k*(.85+.35*uCouv);ve
 const FS = COD + `uniform vec3 uHorizon,uZenith,uAmbHaut,uDirect,uAstre,uLueur;uniform float uNuit,uCouvert;varying vec3 vN,vW;varying float vH;
 // trois tons à bord net (un peu adouci) : dessous froid, flanc, dessus éclairé
 void main(){vec3 N=normalize(vN);float l=dot(N,uAstre),t1=smoothstep(-.20,.10,l),t2=smoothstep(.30,.60,l);
- vec3 fr=(uHorizon*.40+uAmbHaut*.30+uZenith*.12)*mix(1.,.45,uNuit),cl=uHorizon*.30+uAmbHaut*.30+uDirect*.27+uLueur*.25,mi=mix(fr,cl,.55);
+ vec3 fr=(uHorizon*.40+uAmbHaut*.30+uZenith*.12)*mix(1.,.45,uNuit),cl=uHorizon*.30+uAmbHaut*.30+(uDirect*.27+uLueur*.25)*(1.-.9*uCouvert),mi=mix(fr,cl,.55);
  vec3 c=mix(mix(fr,mi,t1),cl,t2*(1.-.6*uCouvert));c*=mix(.84,1.,vH)*mix(1.,.55,uNuit);
- vec3 v=normalize(vW-cameraPosition);c+=uNuit*vec3(.07,.09,.14)*pow(1.-abs(dot(N,v)),2.5)*smoothstep(-.3,.4,l);          // nuit : bord argenté du côté de la lune
+ vec3 v=normalize(vW-cameraPosition);c+=uNuit*vec3(.022,.032,.055)*pow(1.-abs(dot(N,v)),2.5)*smoothstep(-.3,.4,l);          // nuit : bord argenté du côté de la lune
  c=mix(c,uHorizon*mix(1.,.8,uNuit),.42*(1.-smoothstep(.02,.25,v.y)));gl_FragColor=vec4(cod(c),1.);}`;
 export class Nuages {
   constructor(scene) {

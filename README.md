@@ -43,21 +43,49 @@ Each promo scene of the viewer matches a still from the film. In every image bel
 
 ![Topiary garden, snowball fight: film still above, our model below](comparisons/topiary_garden_snowball_fight.jpg)
 
-### Goal hoops, winter match
+### Hagrid's hut
 
-![Goal hoops, winter match: film still above, our model below](comparisons/goal_hoops_winter_match.jpg)
+![Hagrid's hut: film still above, our model below](comparisons/hagrid_s_hut.jpg)
+
+### Illustrated postcard
+
+![Illustrated postcard: film still above, our model below](comparisons/illustrated_postcard.jpg)
+
+### Fly-over of the pitch towards the castle
+
+![Fly-over of the pitch towards the castle: film still above, our model below](comparisons/fly_over_of_the_pitch_towards_the_castle.jpg)
+
+### Capture, pink powder jets
+
+![Capture, pink powder jets: film still above, our model below](comparisons/capture_pink_powder_jets.jpg)
+
+### Pitch from the sky
+
+![Pitch from the sky: film still above, our model below](comparisons/pitch_from_the_sky.jpg)
+
+### Wood hands Harry the Snitch
+
+![Wood hands Harry the Snitch: film still above, our model below](comparisons/wood_hands_harry_the_snitch.jpg)
+
+### Madam Hooch at the shelters
+
+![Madam Hooch at the shelters: film still above, our model below](comparisons/madam_hooch_at_the_shelters.jpg)
+
+### Players' shelters and glasshouse
+
+![Players' shelters and glasshouse: film still above, our model below](comparisons/players_shelters_and_glasshouse.jpg)
+
+### Out of the tunnel
+
+![Out of the tunnel: film still above, our model below](comparisons/out_of_the_tunnel.jpg)
 
 ### Stands in the snow
 
 ![Stands in the snow: film still above, our model below](comparisons/stands_in_the_snow.jpg)
 
-### Pitch from the tunnel, summer
+### Goal hoops, winter match
 
-![Pitch from the tunnel, summer: film still above, our model below](comparisons/pitch_from_the_tunnel_summer.jpg)
-
-### Illustrated postcard
-
-![Illustrated postcard: film still above, our model below](comparisons/illustrated_postcard.jpg)
+![Goal hoops, winter match: film still above, our model below](comparisons/goal_hoops_winter_match.jpg)
 
 
 ## Marauder's Map

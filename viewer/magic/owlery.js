@@ -7,6 +7,7 @@ export const ESPV = [0, 1, 0, 2, 1, 0, 3, 1, 2, 0, 1, 0, 2, 1, 0, 1, 3, 0, 1, 2,
 // at a time: perched owls, seconds between two departures, simultaneous flights
 const MO = { dawn: { but: 14, s: [9, 18], n: 4 }, day: { but: 16, s: [16, 30], n: 2 }, dusk: { but: 12, s: [5, 10], n: 6 }, night: { but: 13, s: [8, 16], n: 5 } };
 const X = V(), Y = V(), baie = i => i < 0 && i > -1000 ? -1-i : -1, loin = i => i < -1000;
+const VIDE = true;
 let L_ = null; const vols = () => L_ ??= D.v.flatMap(([a, b, q]) => deux(a, b, q)).map(v => { const i = baie(v.a), j = baie(v.b); v.ba = i; v.bb = j; v.sa = i < 0 ? 0 : D.b[i].e+.9; v.sb = j < 0 ? 0 : D.b[j].e+.9; v.ea = D.t[v.a] === 'a'; v.eb = D.t[v.b] === 'a'; v.der = -1e3; return v; });
 export class Voliere {
   constructor(ch, O) { this.ch = ch; this.O = O; O.forEach((o, i) => { o.ta = [.92, 1, 1.12, 1.22][o.e]+.06*((i*7)%11)/11; o.ou = 'dedans'; o.fin = 0; }); this.B = D.b.map(() => -1e3); this.T = 0; this.suiv = 2; this.vol = 0; this.mo = null; }
@@ -14,7 +15,8 @@ export class Voliere {
   h(a = 0, b = 1) { return this.ch.h(a, b); }
   pose(o, i) { const p = D.p[i], d = D.d[i]; o.etat = 'posee'; o.lieu = i; o.P.set(p[0]*.1, p[1]*.1, p[2]*.1); o.dir = Math.atan2(d[0], d[1])+this.h(-.45, .45)*(D.t[i] === 'a' ? .4 : 1); o.t = 0; }
   arrive(o) { const v = o.v; if (v.b >= 0) { const c = o.cap.clone(); this.pose(o, v.b); o.cap.copy(c); o.fin = this.ch.jour ? this.h(60, 260) : this.h(25, 120); return; } o.etat = 'absente'; o.lieu = null; o.P.y = -9e3; o.t = 0; o.ou = loin(v.b) ? 'loin' : 'dedans'; o.fin = o.ou === 'loin' ? this.h(50, 170) : this.h(6, 40); }
-  debut(mo, calme) { const n = MO[mo].but, A = D.p.map((_, i) => i), m = A.slice(0, D.ext).map(i => [this.h(), i]).sort((a, b) => a[0]-b[0]).map(x => x[1]), d = A.slice(D.ext); this.O.forEach((o, i) => { o.etat = 'absente'; o.P.y = -9e3; const q = i < 2 ? d[(i*3+1)%d.length] : i < n ? m[i-2] : undefined; if (q === undefined) { o.t = this.h(0, 40); o.ou = i > n+4 && mo !== 'day' ? 'loin' : 'dedans'; o.fin = this.h(2, 60); return; } this.pose(o, q); o.cap.set(Math.sin(o.dir), 0, Math.cos(o.dir)); o.pli = 1; o.cab = 1.15; o.rou = o.lev = o.bat = 0; o.fin = this.h(4, 150); o.fixe = i < 2; }); this.mo = mo; this.T = 0; if (!calme) for (let k = 0; k < { dawn: 1, day: 0, dusk: 3, night: 1 }[mo]; k++) this.part(.2+.5*this.h()); }
+  // R104 : the high tower is an empty shell, owls neither live in it nor fly through it ; the other owls of the castle are unchanged
+  debut(mo, calme) { if (VIDE) { for (const o of this.O) { o.etat = 'absente'; o.lieu = null; o.P.y = -9e3; } this.mo = mo; return; } const n = MO[mo].but, A = D.p.map((_, i) => i), m = A.slice(0, D.ext).map(i => [this.h(), i]).sort((a, b) => a[0]-b[0]).map(x => x[1]), d = A.slice(D.ext); this.O.forEach((o, i) => { o.etat = 'absente'; o.P.y = -9e3; const q = i < 2 ? d[(i*3+1)%d.length] : i < n ? m[i-2] : undefined; if (q === undefined) { o.t = this.h(0, 40); o.ou = i > n+4 && mo !== 'day' ? 'loin' : 'dedans'; o.fin = this.h(2, 60); return; } this.pose(o, q); o.cap.set(Math.sin(o.dir), 0, Math.cos(o.dir)); o.pli = 1; o.cab = 1.15; o.rou = o.lev = o.bat = 0; o.fin = this.h(4, 150); o.fixe = i < 2; }); this.mo = mo; this.T = 0; if (!calme) for (let k = 0; k < { dawn: 1, day: 0, dusk: 3, night: 1 }[mo]; k++) this.part(.2+.5*this.h()); }
   // a departure: from a bay, a perch or the distance; never within 4 m of another, nor twice in a row from the same bay
   part(av = 0) {
     const O = this.O, T = this.T, per = O.filter(o => o.etat === 'posee'), pris = O.filter(o => o.lieu !== null).map(o => o.lieu), but = MO[this.mo].but, en = this.ch.O.filter(o => !o.nu && (o.etat === 'vol' || o.etat === 'ronde' && o.vis > 0));
@@ -27,6 +29,7 @@ export class Voliere {
     return false;
   }
   maj(dt, mo, net) {
+    if (VIDE) return;
     this.T += dt; const r = MO[mo]; if (mo !== this.mo) { this.mo = mo; this.suiv = this.h(2, 5); } this.vol = this.O.reduce((n, o) => n+(o.etat === 'vol'), 0);
     if (net && (this.suiv -= dt) <= 0) this.suiv = this.vol < r.n && this.part() ? this.h(...r.s) : 1;
   }

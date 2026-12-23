@@ -1,21 +1,23 @@
 // Owl flight: free space, steering, sliding along obstacles, following camera. No three.js and no page, so it can be tried on its own (essais/). Lengths in meters (293 = 1 castle unit), angles in radians; lacet 0 = toward +z.
-export const K = 293, LAC = -.453*K, RAYON = .65, CENTRE = [150, -115], BORD = 900, FOND = 140, PLAFOND = 105;
+export const K = 293, LAC = -.453*K, RAYON = .65, CENTRE = [150, -115], BORD = 900, FOND = 140, PLAFOND = 105, NORD = [60, -690];          // the world is everything within BORD of the segment CENTRE-NORD : castle, stadium and the whole lake
 const va = (x, a, b) => x < a ? a : x > b ? b : x, vers = (a, b, v, dt) => a+(b-a)*(1-Math.exp(-v*dt)), ang = a => Math.atan2(Math.sin(a), Math.cos(a)), liss = x => (x = va(x, 0, 1), x*x*(3-2*x));
+// point of the segment CENTRE-NORD nearest to (x, z)
+export const axe = (x, z) => { const ux = NORD[0]-CENTRE[0], uz = NORD[1]-CENTRE[1], t = va(((x-CENTRE[0])*ux+(z-CENTRE[1])*uz)/(ux*ux+uz*uz), 0, 1); return [CENTRE[0]+ux*t, CENTRE[1]+uz*t]; };
 export class Espace {
   // z: decompressed obstacles.bin (grille.py)
   constructor(z) {
     const v = new DataView(z.buffer, z.byteOffset, z.byteLength), t = v.getUint32(0, true); let s = ''; for (let i = 0; i < t; i++) s += String.fromCharCode(z[4+i]); const J = this.info = JSON.parse(s); this.o = J.o; this.n = J.n; this.cran = J.cran; this.res = J.res || 1; this.ir = 1/this.res; const [bx, by, bz] = this.b = J.n.map(x => x >> 3), nb = bx*by*bz, T = this.T = new Int32Array(nb).fill(-1), q = 4+t, d = q+((nb+7) >> 3), m = J.blocs, D = this.V = new Uint8Array(m*512); let k = 0;
     for (let i = 0; i < nb; i++) if (z[q+(i >> 3)] >> (i & 7) & 1) T[i] = 512*k++;
     for (let a = 0; a < m; a++) { let p = 0; for (let i = 0; i < 512; i += 8) { p = 0; for (let j = 0; j < 8; j += 2) { const o = z[d+((i+j) >> 1)*m+a]; D[512*a+i+j] = p = j ? (p+(o & 15)) & 15 : o & 15; D[512*a+i+j+1] = p = (p+(o >> 4)) & 15; } } }
-    this.W = 2*(BORD+40); this.x0 = CENTRE[0]-this.W/2; this.z0 = CENTRE[1]-this.W/2; this.H = null; this.g = [0, 0, 0];
+    this.W = 2*(BORD+40); this.x0 = CENTRE[0]-this.W/2; this.z0 = NORD[1]-this.W/2; this.L = this.W+CENTRE[1]-NORD[1]; this.zp = CENTRE[1]-this.W/2; this.H = null; this.g = [0, 0, 0];
   }
   // hauteur(x, z) in castle units; arbres: sequence of [x, y, z, hauteur, rayon, sorte] in units; souffle: yields to the page from time to time
   async sol(hauteur, arbres, souffle = async () => {}) {
-    const W = this.W, B = new Float32Array(W*W), H = new Float32Array(W*W), u = 1/K, { x0, z0 } = this, a = .5*u;
-    for (let j = 0; j < W; j++) { if (j%64 === 0) await souffle(); const z = (z0+j)*u; for (let i = 0; i < W; i++) { const x = (x0+i)*u; B[j*W+i] = K*Math.max(hauteur(x, z), hauteur(x+a, z), hauteur(x, z+a), hauteur(x+a, z+a)); } }
+    const { W, L, zp } = this, B = new Float32Array(W*L), H = new Float32Array(W*L), u = 1/K, { x0, z0 } = this, a = .5*u;
+    for (let j = 0; j < L; j++) { if (j%64 === 0) await souffle(); const z = (z0+j)*u; if (z0+j < zp) { for (let i = 0; i < W; i++) B[j*W+i] = K*hauteur((x0+i+.5)*u, z+a); continue; }          /* far north : coarse relief, one reading is enough */ for (let i = 0; i < W; i++) { const x = (x0+i)*u; B[j*W+i] = K*Math.max(hauteur(x, z), hauteur(x+a, z), hauteur(x, z+a), hauteur(x+a, z+a)); } }
     // terrain surface, inflated by the size of the bird
-    for (let j = 0; j < W; j++) { if (j%128 === 0) await souffle(); for (let i = 0; i < W; i++) { const q = j*W+i, g = i ? 1 : 0, d = i < W-1 ? 1 : 0, h = j ? W : 0, b = j < W-1 ? W : 0; H[q] = Math.max(B[q]+1, B[q-g]+.4, B[q+d]+.4, B[q-h]+.4, B[q+b]+.4, B[q-h-g], B[q-h+d], B[q+b-g], B[q+b+d], LAC+.7); } }
-    let n = 0; for (const [X, Y, Z, h, r, so] of arbres) { if (n++%3000 === 0) await souffle(); const x = X*K-x0, z = Z*K-z0, R = r*K+.8; if (x < -R || z < -R || x > W+R || z > W+R) continue; const y = Y*K, t = h*K+.8, i1 = Math.min(W-1, Math.floor(x+R)), j1 = Math.min(W-1, Math.floor(z+R)); for (let j = Math.max(0, Math.ceil(z-R)); j <= j1; j++) for (let i = Math.max(0, Math.ceil(x-R)); i <= i1; i++) { const d = Math.hypot(i-x, j-z)/R; if (d >= 1) continue; const v = y+t*(so < .5 ? 1-.8*d : .55+.45*Math.sqrt(1-d*d)); if (v > H[j*W+i]) H[j*W+i] = v; } }
+    for (let j = 0; j < L; j++) { if (j%128 === 0) await souffle(); for (let i = 0; i < W; i++) { const q = j*W+i, g = i ? 1 : 0, d = i < W-1 ? 1 : 0, h = j ? W : 0, b = j < L-1 ? W : 0; H[q] = Math.max(B[q]+1, B[q-g]+.4, B[q+d]+.4, B[q-h]+.4, B[q+b]+.4, B[q-h-g], B[q-h+d], B[q+b-g], B[q+b+d], LAC+.7); } }
+    let n = 0; for (const [X, Y, Z, h, r, so] of arbres) { if (n++%3000 === 0) await souffle(); const x = X*K-x0, z = Z*K-z0, R = r*K+.8; if (x < -R || z < -R || x > W+R || z > L+R) continue; const y = Y*K, t = h*K+.8, i1 = Math.min(W-1, Math.floor(x+R)), j1 = Math.min(L-1, Math.floor(z+R)); for (let j = Math.max(0, Math.ceil(z-R)); j <= j1; j++) for (let i = Math.max(0, Math.ceil(x-R)); i <= i1; i++) { const d = Math.hypot(i-x, j-z)/R; if (d >= 1) continue; const v = y+t*(so < .5 ? 1-.8*d : .55+.45*Math.sqrt(1-d*d)); if (v > H[j*W+i]) H[j*W+i] = v; } }
     this.H = H; return this;
   }
   // distance to the castle, interpolated between grid points; 3.75 m means "or more"
@@ -25,7 +27,7 @@ export class Espace {
     let s = 0; for (let c = 0; c < 8; c++) { const A = i+(c >> 2), B = j+(c >> 1 & 1), C = k+(c & 1), t = T[((A >> 3)*b[1]+(B >> 3))*b[2]+(C >> 3)]; s += (c & 4 ? u : 1-u)*(c & 2 ? v : 1-v)*(c & 1 ? w : 1-w)*(t < 0 ? 15 : V[t+((A & 7) << 6 | (B & 7) << 3 | C & 7)]); } return s*this.cran;
   }
   // height not to go below (relief, water, treetops) and slope
-  h(x, z) { const W = this.W, a = va(x-this.x0, 0, W-1.001), b = va(z-this.z0, 0, W-1.001), i = a | 0, j = b | 0, u = a-i, v = b-j, q = j*W+i, H = this.H, A = H[q], B = H[q+1], C = H[q+W], D = H[q+W+1]; this.hx = (B-A)*(1-v)+(D-C)*v; this.hz = (C-A)*(1-u)+(D-B)*u; return (A*(1-u)+B*u)*(1-v)+(C*(1-u)+D*u)*v; }
+  h(x, z) { const W = this.W, a = va(x-this.x0, 0, W-1.001), b = va(z-this.z0, 0, this.L-1.001), i = a | 0, j = b | 0, u = a-i, v = b-j, q = j*W+i, H = this.H, A = H[q], B = H[q+1], C = H[q+W], D = H[q+W+1]; this.hx = (B-A)*(1-v)+(D-C)*v; this.hz = (C-A)*(1-u)+(D-B)*u; return (A*(1-u)+B*u)*(1-v)+(C*(1-u)+D*u)*v; }
   // free space around the bird: 0 = it touches. r: size (the camera is smaller), e: how far one may go below the ground limit
   libre(x, y, z, r = RAYON, e = 0) { const h = y+e-this.h(x, z), s = h/Math.sqrt(1+this.hx*this.hx+this.hz*this.hz); return Math.min(s, this.D(x, y, z)-r); }
   pente(x, y, z, r, e) { const d = .4, g = this.g, f = (a, b, c) => this.libre(a, b, c, r, e); g[0] = f(x+d, y, z)-f(x-d, y, z); g[1] = f(x, y+d, z)-f(x, y-d, z); g[2] = f(x, y, z+d)-f(x, y, z-d); const l = Math.hypot(g[0], g[1], g[2]); if (l > 1e-5) { g[0] /= l; g[1] /= l; g[2] /= l; } return l; }
@@ -72,7 +74,7 @@ export class Vol {
     // ceiling and cushion above the ground: the climb or descent fades out gradually
     const haut = PLAFOND-p[1], bas = p[1]-E.h(p[0], p[2]); if (vt > 0) vt *= liss(haut/22); if (haut < 0) vt = -.15; if (vt < 0 && bas < 7) vt *= va(bas/7, 0, 1); if (bas < 1.2 && vt < .12) vt = .12*(1-bas/1.2);
     // edge of the world, very far: we slow down, then slide along an invisible wall; never a forced turn
-    const dx = p[0]-CENTRE[0], dz = p[2]-CENTRE[1], r = Math.hypot(dx, dz), bo = liss((r-(BORD-FOND))/FOND); this.bord = bo; if (bo > 0) vv *= 1-.45*bo;
+    const O = axe(p[0], p[2]), dx = p[0]-O[0], dz = p[2]-O[1], r = Math.hypot(dx, dz), bo = liss((r-(BORD-FOND))/FOND); this.bord = bo; if (bo > 0) vv *= 1-.45*bo;
     // blocked route: the smallest deviation that gets through, slightly toward the side already being turned
     // Way barred but aimed at an opening she fits through: steer onto its axis and through it instead of turning away (walls still collide below).
     const portee = PORTEE*va(this.v/11, .55, 2.6), l = this.devant(this.lacet, this.tangage, vl/Math.max(this.v, 4), portee); let P = this.arches.length && (l < 90 || this.prise) ? this.porte(ix, iy) : (this.prise = null), g = 0, kr = 0;
@@ -93,7 +95,7 @@ export class Vol {
       if (touche) { const s = d[0]*G[0]+d[1]*G[1]+d[2]*G[2]; if (s < 0) { const q = [d[0]-s*G[0], d[1]-s*G[1], d[2]-s*G[2]], l = Math.hypot(...q), f = 1-Math.exp(-9*h/Math.max(this.v, 1)); if (l > .25) { if (Math.hypot(q[0], q[2]) > .15) { const a = ang(Math.atan2(q[0], q[2])-this.lacet); this.lacet += a*f; if (Math.abs(a) > .05) this.cote = Math.sign(a); } this.tangage += (va(Math.asin(va(q[1]/l, -1, 1)), -.9, 1.1)-this.tangage)*f; } else { this.cote ||= 1; this.lacet += this.cote*2.4*h/Math.max(this.v, 1); } } }
       if (e < 0) { this.recule++; this.cote ||= 1; this.lacet = ang(this.lacet+this.cote*2.6*h/Math.max(this.v, 1)); this.v = Math.max(2.5, this.v*.96); break; } p[0] = x; p[1] = y; p[2] = z; }
     // facing the edge wall: it slides sideways, without turning
-    { const dx = p[0]-CENTRE[0], dz = p[2]-CENTRE[1], r = Math.hypot(dx, dz); if (r > BORD) { const k = BORD/r, tx = -dz/r, tz = dx/r, t = Math.sin(this.lacet)*tx+Math.cos(this.lacet)*tz, g = this.glisse ||= t < 0 ? -1 : 1, s = Math.abs(t) < .5 ? g*(.5-Math.abs(t))*Math.max(this.v, 7)*dt : 0, x = CENTRE[0]+dx*k+tx*s, z = CENTRE[1]+dz*k+tz*s; if (E.libre(x, p[1], z) >= 0) { p[0] = x; p[2] = z; } } else if (r < BORD-30) this.glisse = 0; }
+    { const O = axe(p[0], p[2]), dx = p[0]-O[0], dz = p[2]-O[1], r = Math.hypot(dx, dz); if (r > BORD) { const k = BORD/r, tx = -dz/r, tz = dx/r, t = Math.sin(this.lacet)*tx+Math.cos(this.lacet)*tz, g = this.glisse ||= t < 0 ? -1 : 1, s = Math.abs(t) < .5 ? g*(.5-Math.abs(t))*Math.max(this.v, 7)*dt : 0, x = O[0]+dx*k+tx*s, z = O[1]+dz*k+tz*s; if (E.libre(x, p[1], z) >= 0) { p[0] = x; p[2] = z; } } else if (r < BORD-30) this.glisse = 0; }
     if (touche) this.nT++; else this.cote = 0; this.touche = vers(this.touche, +touche, 5, dt);
     this.roulis = vers(this.roulis, va(-this.rl*this.v*.055, -.62, .62), 3.2, dt);
   }

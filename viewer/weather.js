@@ -8,7 +8,7 @@ const u = v => ({ value: v });
 // uMouille: wet surfaces; uOmbreN: strength of cloud shadows; uVent: 0 calm, 1 windy; uDerive: cloud advance (replaces uTemps*.0006); uEclair: direction, strength; uArc: rainbow; uPluie: rings on the lake; uNuages: extra clouds
 Object.assign(U, { uMouille: u(0), uOmbreN: u(0), uVent: u(0), uDerive: u(.012), uPluie: u(0), uArc: u(0), uNuages: u(0), uEclair: u(new THREE.Vector4(0, .1, 1, 0)) });
 // ciel, amb, direct: colour multipliers; couvert, brume: added to the current values; allure: speed of the clouds
-const CALME = { couvert: 0, brume: 0, ciel: [1, 1, 1], amb: [1, 1, 1], direct: [1, 1, 1], mouille: 0, vent: 0, allure: 1, ombres: 0, pluie: 0, flocons: 0, feuilles: 0, eclairs: 0, arc: 0, nuages: 0 };
+const CALME = { couvert: 0, brume: 0, ciel: [1, 1, 1], amb: [1, 1, 1], direct: [1, 1, 1], mouille: 0, vent: 0, allure: 1, ombres: 0, pluie: 0, flocons: 0, feuilles: 0, eclairs: 0, arc: 0, nuages: 0, nappe: 0, clair: 0 };
 const TEMPS = {
   Showers: { couvert: .50, nuages: .05, brume: .06, ciel: [.88, .92, .97], amb: [.92, .95, 1], direct: [1.3, 1.2, 1.05], mouille: .75, vent: .15, allure: 1.6, ombres: .5, pluie: .6, arc: 1 },
   Cloudy: { couvert: 1, nuages: .10, brume: .10, ciel: [1.24, 1.10, .98], direct: [1.15, 1.1, 1.03], allure: 2.2, ombres: .85, vent: .1 },
@@ -17,7 +17,16 @@ const TEMPS = {
   Windy: { couvert: .12, nuages: .08, ciel: [.95, .97, 1], direct: [1.1, 1.06, 1], vent: 1, allure: 6, ombres: .75, feuilles: 1 },
   Snowfall: { couvert: .60, brume: .17, ciel: [.97, .99, 1.02], amb: [.97, .99, 1.02], allure: .8, flocons: 1 },
   Overcast: { couvert: .95, brume: .14, ciel: [1.2, 1.08, .98], amb: [.97, .99, 1.02], direct: [.9, .95, 1.02], allure: .8, ombres: .25 } };
+TEMPS.Overcast2 = { ...TEMPS.Overcast, ciel: [1.2, 1.12, .96], amb: [1.06, 1., .88], direct: [.98, .96, .92] };          // the same grey sky in autumn (season 2): greener, warmer light, as in the film ; winter stays cold
+TEMPS.Mist = { nappe: .5, brume: .16 };          // film camera 3 : grey night, warm mist lying in the courts
+TEMPS.Fog = { ...TEMPS.Mist, nappe: .72, brume: .34, couvert: .85, nuages: -1.5 };          // film camera 3 : the background drowns in the dark haze
+TEMPS.Dawn = { couvert: .15, nappe: .22, brume: .30, ciel: [1.16, 1.02, .80], amb: [1.22, 1.08, .86], direct: [1.5, 1.2, .82], ombres: 0, allure: .8 };          // Hagrid's hut : golden morning haze
+TEMPS.Haze = { ...TEMPS.Overcast, brume: .60, nuages: -1.5, ciel: [1.10, 1.09, 1.04], amb: [.95, 1., 1.06], flocons: .35 };          // snowy aerial shot (cameras 2, 10) : the hills fade into the white
+TEMPS.Clear = { ombres: .32, clair: 1 };          // fair weather : discreet cloud shadows gliding slowly
+const FILM = [[], [], ['Overcast', 'Cloudy', 'Mist', 'Fog', 'Dawn'], ['Haze']];          // weathers of the film scenes only (overcast autumn of the Quidditch shots): accepted by choisit, absent from the visitor's dial
 const SAISONS = [['Clear', 'Showers', 'Cloudy'], ['Clear', 'Cloudy', 'Thunderstorm'], ['Clear', 'Rain', 'Windy'], ['Clear', 'Snowfall', 'Overcast']];
+const AIR = U.uAir.value;
+const LOINA = new URLSearchParams(location.search).get('loin') === '1' ? 0 : 1, LOIN = LOINA ? .38 : 1, mel1 = (a, b, t) => a+(b-a)*t;          // 23/12, user : the far haze looked like fog ; ?loin=1 shows the former strength (dusk)
 const CLES = Object.keys(CALME), plat = m => CLES.flatMap(k => m[k] ?? CALME[k]), DUREE = 2.5;
 // the wind blows in the direction the clouds go
 const VENT = 'const vec2 VT=vec2(-.894,-.447);', COINS = new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3), FACES = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
@@ -52,13 +61,13 @@ export class Meteo {
   }
   liste(s) { return SAISONS[s]; }
   choisit(saison, nom, immediat = false) {
-    if (!SAISONS[saison].includes(nom)) nom = 'Clear'; this.saison = saison; this.nom = nom; this.but = plat(nom === 'Clear' ? CALME : TEMPS[nom]); this.de = [...this.v]; this.k = immediat || this.calme ? 1 : 0; if (this.k) this.v = [...this.but]; this.change = true; return nom;
+    if (!SAISONS[saison].includes(nom) && !FILM[saison].includes(nom)) nom = 'Clear'; this.saison = saison; this.nom = nom; this.but = plat(TEMPS[nom+saison] ?? TEMPS[nom]); this.de = [...this.v]; this.k = immediat || this.calme ? 1 : 0; if (this.k) this.v = [...this.but]; this.change = true; return nom;
   }
   get enCours() { return this.k < 1 || !!this.change; }
   lis(c) { let i = 0; for (const k of CLES) { const n = CALME[k].length ?? 0; if (k === c) return n ? this.v.slice(i, i+n) : this.v[i]; i += n || 1; } }
   get couvert() { return this.lis('couvert'); }
   // desired frames per second at rest: what falls must stay smooth
-  get cadence() { return this.objets.some(o => o.visible) || this.ec.t >= 0 ? 30 : this.lis('ombres') > .05 ? 20 : 0; }
+  get cadence() { return this.objets.some(o => o.visible) || this.ec.t >= 0 ? 30 : this.nom !== 'Clear' && this.lis('ombres') > .05 ? 20 : 0; }          // in fair weather, the shadows do not keep the page from going to rest
   qualite(q) { this.q = q; this.geo.instanceCount = [0, 6500, this.max][q]; }          // low: nothing falls, only the sky, the mist and the wet ground remain
   // from the terrain's trees (7 columns: x z y height radius type): the broadleaves near the castle
   plante(T) { const L = []; for (let i = 0; i < T.length/7; i++) { const t = Math.round(T[7*i+5]), x = T[7*i], z = T[7*i+1]; if (t !== 0 && t !== 3 && Math.hypot(x-.5, z+.1) < 1.3) L.push(7*i); } const n = L.length ? 320 : 0, G = new Float32Array(4*n), H = new Float32Array(n), al = this.tirage; for (let i = 0; i < n; i++) { const o = L[Math.floor(al()*L.length)], a = al()*6.283, r = T[o+4]*Math.sqrt(al())*.9, h = T[o+3]; G.set([T[o]+Math.cos(a)*r, T[o+2]+h*(.55+.35*al()), T[o+1]+Math.sin(a)*r, al()], 4*i); H[i] = G[4*i+1]-T[o+2]; }
@@ -67,7 +76,9 @@ export class Meteo {
   apres(ciel) {
     this.change = false; const fois = (x, m) => { x.value.x *= m[0]; x.value.y *= m[1]; x.value.z *= m[2]; }, c = this.lis('ciel'), a = this.lis('amb'), d = this.lis('direct'), jour = 1-.85*U.uNuit.value, ce = c.map(x => 1+(x-1)*jour), am = a.map(x => 1+(x-1)*jour);
     fois(U.uZenith, ce); fois(U.uHorizon, ce); fois(U.uLueur, ce); fois(U.uAmbHaut, am); fois(U.uAmbBas, am); fois(U.uDirect, d.map((x, i) => x*ce[i])); for (const [l, m] of [[ciel.lum.color, d], [ciel.hemi.color, am], [ciel.hemi.groundColor, am]]) { l.r *= m[0]; l.g *= m[1]; l.b *= m[2]; }
-    U.uBrume.value += this.lis('brume'); U.uMouille.value = this.lis('mouille'); U.uVent.value = this.lis('vent'); U.uOmbreN.value = this.lis('ombres')*liss(-1, 8, ciel.el); U.uPluie.value = this.lis('pluie'); U.uNuages.value = this.lis('nuages'); U.uArc.value = this.lis('arc')*liss(0, 5, ciel.el)*(1-liss(36, 42, ciel.el));
+    { const n = U.uNuit.value, k = this.lis('nappe')*n, vers = (x, t, w) => { x.value.x += (t[0]-x.value.x)*w; x.value.y += (t[1]-x.value.y)*w; x.value.z += (t[2]-x.value.z)*w; }; U.uNappe.value = k; if (k > 0) { vers(U.uZenith, [.0060, .0112, .0130], k); vers(U.uHorizon, [.0175, .0205, .0205], k); U.uEtoiles.value *= 1-k; ciel.hemi.color.r += (.080-ciel.hemi.color.r)*k; ciel.hemi.color.g += (.112-ciel.hemi.color.g)*k; ciel.hemi.color.b += (.150-ciel.hemi.color.b)*k; U.uAmbHaut.value.set(ciel.hemi.color.r, ciel.hemi.color.g, ciel.hemi.color.b); } }
+    { const k = this.lis('clair')*liss(4, 18, ciel.el); U.uBrume.value *= LOIN*(1-.45*k); U.uAir.value = AIR*mel1(1, .55, LOINA)*(1-.2*k); }          // R102 : clear day, the far hills keep their colour ; dusk and night unchanged
+    U.uBrume.value += this.lis('brume')*(LOINA ? .65 : 1); U.uMouille.value = this.lis('mouille'); U.uVent.value = this.lis('vent'); U.uOmbreN.value = this.lis('ombres')*liss(-1, 8, ciel.el); U.uPluie.value = this.lis('pluie'); U.uNuages.value = this.lis('nuages'); U.uArc.value = this.lis('arc')*liss(0, 5, ciel.el)*(1-liss(36, 42, ciel.el));
   }
   maj(dt, cam, hauteur = 900) {
     if (this.k < 1) { this.k = Math.min(1, this.k+Math.min(dt, .1)/DUREE); const k = this.k*this.k*(3-2*this.k); this.v = this.but.map((b, i) => this.de[i]+(b-this.de[i])*k); this.change = true; }

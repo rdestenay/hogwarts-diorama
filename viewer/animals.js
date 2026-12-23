@@ -23,12 +23,15 @@ vec3 tourneQ(vec3 v){return v+2.*cross(qA.xyz,cross(qA.xyz,v)+qA.w*v);}
 vec3 anime(vec3 p,vec3 n){vec3 x=p-uO+n*uSouffle;if(uFremis>0.){vec3 q=p*293.;float b=aL.a>.25&&aL.a<.75?1.:.16;x+=b*uFremis*${(.022*M).toFixed(8)}*vec3(sin(uTA*19.+q.x*9.+q.y*5.),sin(uTA*23.+q.z*8.+q.x*4.),sin(uTA*17.+q.y*9.+q.z*6.));}
  return tourneQ(x)+2.*(qA.w*qB.xyz-qB.w*qA.xyz+cross(qA.xyz,qB.xyz))+uO;}`;
 // same material as the castle hedges (chateau.js, sorte 5); noise and snow follow the rest pose, so that nothing swims during the motion
-const COUL = fin => `vec3 q=vPr*293.,Nv=normalize(vNm),Ng=normalize(vNr);if(dot(Nv,relM)>0.){Nv=-Nv;Ng=-Ng;}float g=${fin ? 'bruit(q*.12)*.6+bruit(q*.5)*.4' : 'bruit(q*.2)'};rugosite=.95;vec3 tf=texture2D(tA,vUv2).rgb;diffuseColor.rgb*=tf*1.3*uClair;
- diffuseColor.rgb*=(.75+.5*g)*(uSaison.x*vec3(1.05,1.15,.85)+uSaison.y*vec3(1.)+uSaison.z*vec3(1.25,.95,.75)+uSaison.w*vec3(.85,.8,.8));
- diffuseColor.rgb=givre(diffuseColor.rgb,q,Ng,sqrt(tf.g)*1.6-.5,${CREUX},rugosite);`;
-const NORM = `vec3 nd=Nv;{vec3 d1=dFdx(relM),d2=dFdy(relM);vec2 u1=dFdx(vUv2),u2=dFdy(vUv2);vec3 T=d1*u2.y-d2*u1.y,Bt=d2*u1.x-d1*u2.x;float de=sign(u1.x*u2.y-u2.x*u1.y);T*=de;Bt*=de;float k=max(dot(T,T),dot(Bt,Bt));if(k>0.){k=inversesqrt(k);vec3 t=texture2D(tN,vUv2).rgb*2.-1.;nd=normalize(Nv*t.z+(T*k*t.x+Bt*k*t.y)*.85);}}normal=normalize((viewMatrix*vec4(nd,0.)).xyz);`;
+const COUL = fin => `vec3 q=vPr*293.,Nv=normalize(cross(dFdx(relM),dFdy(relM))),Ng=normalize(cross(dFdx(vPr),dFdy(vPr)));if(dot(Nv,relM)>0.)Nv=-Nv;if(dot(Ng,vNr)<0.)Ng=-Ng;rugosite=.95;vec3 tf=textureLod(tA,vUv2,12.).rgb;diffuseColor.rgb=vCf*tf*1.3*uClair;          // vCf : une seule couleur par facette, sans dégradé
+ {vec3 kn=floor(Ng*24.+.5);diffuseColor.rgb*=(.80+.36*clamp(Ng.y*.6+.4,0.,1.))*(.92+.16*fract(sin(dot(kn,vec3(12.9,78.2,37.7)))*4e3));}          // un ton par facette, plus clair vers le ciel, comme les buissons ronds (zones/cloitre.py)
+ diffuseColor.rgb*=uSaison.x*vec3(1.05,1.12,.90)+uSaison.y*vec3(1.)+uSaison.z*vec3(1.,.97,.90)+uSaison.w*vec3(.85,.85,.80);
+ diffuseColor.rgb=givreP(diffuseColor.rgb,q,Ng,.72,6.,1.,rugosite);`;
+const NORM = 'normal=normalize((viewMatrix*vec4(Nv,0.)).xyz);';
 const EMI = '{vec3 e=diffuseColor.rgb*vLu.rgb*6.2*uNuit;totalEmissiveRadiance+=e/(1.+1.4*max(e.r,max(e.g,e.b)))+diffuseColor.rgb*uYeux*vec3(.045,.055,.080);}if(uYeux>0.)totalEmissiveRadiance+=uYeux*step(.8,vLu.a)*vec3(1.5,1.05,.42);metalnessFactor=0.;';
 const f = v => ({ value: v }), lis01 = x => x*x*(3-2*x);
+// facets (diorama) : the simplified body, beak, feathers and claws are kept ; the small leaves (marked tip ~.5 in aL.a) are removed
+const facettes = (F, L) => { const o = []; for (let i = 0; i < F.length; i += 3) { let f = 0; for (let k = 0; k < 3; k++) { const a = L[F[i+k]*4+3]; if (a > 60 && a < 195) f = 1; } if (!f) o.push(F[i], F[i+1], F[i+2]); } return new Uint16Array(o); };
 export class Animaux {
   constructor(scene, o = {}) {
     this.scene = scene; this.R = o.R || null; this.ombres = o.ombres || null; this.racine = new THREE.Group(); this.racine.name = 'animaux'; this.racine.userData.an = this; this.racine.matrixAutoUpdate = false; this.q = o.qualite ?? 1; this.b = {}; this.jeu = []; this.calme = o.calme ?? matchMedia('(prefers-reduced-motion: reduce)').matches; this.alea = o.auto !== false;
@@ -39,7 +42,7 @@ export class Animaux {
     const [J, B, a, n] = await Promise.all([lit('animals.json', 'json'), lit('animals.bin', 'arrayBuffer'), im('leaves.jpg', 1), im('leaves_n.jpg', 0)]); if (this.mort) { this.dispose(); return; } this.J = J; this.tA_ = f(a); this.tN_ = f(n); const v = (C, [o, k]) => new C(B, o, k), S = J.sol; this.sol = { ...S, h: v(Int16Array, S.h) };
     for (const nom of NOMS) {
       const d = J.betes[nom], g = new THREE.BufferGeometry(), at = (k, C, i, nrm, kk) => g.setAttribute(k, new THREE.BufferAttribute(v(C, d[kk]), i, nrm)); at('position', Float32Array, 3, false, 'P'); at('normal', Int8Array, 4, true, 'N'); at('aUv', Float32Array, 2, false, 'U'); at('color', Uint8Array, 4, true, 'C'); at('aL', Uint8Array, 4, true, 'L'); at('aJ', Uint8Array, 4, false, 'J'); at('aW', Uint8Array, 4, true, 'W');
-      const c = new V3(...d.o), i1 = new THREE.BufferAttribute(v(Uint16Array, d.F), 1), i2 = new THREE.BufferAttribute(v(Uint16Array, d.F2), 1); g.setIndex(i1); g.computeBoundingSphere(); const r0 = g.boundingSphere.clone(), r1 = new THREE.Sphere(r0.center.clone(), (d.portee+.4)*M); g.boundingSphere = r0;
+      const c = new V3(...d.o), sf = facettes(v(Uint16Array, d.F2), v(Uint8Array, d.L)), i1 = new THREE.BufferAttribute(sf, 1), i2 = i1; g.setIndex(i1); g.computeBoundingSphere(); const r0 = g.boundingSphere.clone(), r1 = new THREE.Sphere(r0.center.clone(), (d.portee+.4)*M); g.boundingSphere = r0;
       const b = this.b[nom] = { nom, d, g, i1, i2, o: c, r0, r1, t: -1, G: new Q4(0, Math.sin(d.rot*Math.PI/360), 0, Math.cos(d.rot*Math.PI/360)), Q: v(Int16Array, d.Q), T: v(Int16Array, d.T), q: new Float64Array(d.os*4), p: new Float64Array(d.os*3), tq: new Q4(), av: new V3(...J.avant[nom]).normalize(), slot: -1, fe: 0, vie: 0, r: Math.random()*d.repos.duree, QR: v(Int16Array, d.repos.Q), TR: v(Int16Array, d.repos.T), u: { uOs: f(new Float32Array(8*NMAX)), uO: f(c), uVie: f(0), uFremis: f(0), uSouffle: f(0), uTA: f(0), uYeux: f(0), uClair: f(1), tA: this.tA_, tN: this.tN_ } };
       for (let i = 0; i < NMAX; i++) b.u.uOs.value[8*i+3] = 1; const de = new Array(d.os).fill(0); for (let i = 0; i < d.os; i++) { const p = d.pere[i]; de[i] = (i === d.cou || p >= 0 && de[p] & 1 ? 1 : 0) | (i === d.tete || p >= 0 && de[p] & 2 ? 2 : 0); } b.desc = de;
       b.m = new THREE.Mesh(g, this.matiere(b)); b.m.name = `${nom} vivant`; b.m.matrixAutoUpdate = false; b.m.castShadow = b.m.receiveShadow = true; this.racine.add(b.m); this.guette(b);
@@ -47,8 +50,8 @@ export class Animaux {
     this.centre = new V3(S.x0+S.pas*S.nx/2, S.y0, S.z0+S.pas*S.nz/2); this.centre.set(.2405, S.y0+1.2*M, -.425); this.ombreSol(); this.chute(); this.scene.updateMatrixWorld(); this.ombres?.(); return this;
   }
   matiere(b) {
-    const fin = this.q > 0; return equipe(new THREE.MeshStandardMaterial({ name: 'animal', side: THREE.DoubleSide, vertexColors: true }), 'animal_' + fin, { uniforms: b.u, vPars: PEAU+'attribute vec2 aUv;varying vec4 vLu;varying vec3 vNm,vNr,vPr;varying vec2 vUv2;', vNormale: 'vNr=normal;if(uVie>0.){melange();objectNormal=tourneQ(normal);}', vCorps: 'vLu=aL;vNm=objectNormal;vPr=position;vUv2=aUv;if(uVie>0.)transformed=anime(position,normal);',
-      fPars: 'uniform sampler2D tA,tN;uniform float uYeux,uClair;varying vec4 vLu;varying vec3 vNm,vNr,vPr;varying vec2 vUv2;' + GIVRE, couleur: COUL(fin), normale: fin ? NORM : 'normal=normalize((viewMatrix*vec4(Nv,0.)).xyz);', emission: EMI });
+    const fin = this.q > 0; return equipe(new THREE.MeshStandardMaterial({ name: 'animal', side: THREE.DoubleSide, vertexColors: true }), 'animal_' + fin, { uniforms: b.u, vPars: PEAU+'flat varying vec3 vCf;attribute vec2 aUv;varying vec4 vLu;varying vec3 vNm,vNr,vPr;varying vec2 vUv2;', vNormale: 'vNr=normal;if(uVie>0.){melange();objectNormal=tourneQ(normal);}', vCorps: 'vCf=color.rgb;vLu=aL;vNm=objectNormal;vPr=position;vUv2=aUv;if(uVie>0.)transformed=anime(position,normal);',
+      fPars: 'flat varying vec3 vCf;uniform sampler2D tA,tN;uniform float uYeux,uClair;varying vec4 vLu;varying vec3 vNm,vNr,vPr;varying vec2 vUv2;' + GIVRE, couleur: COUL(fin), normale: fin ? NORM : 'normal=normalize((viewMatrix*vec4(Nv,0.)).xyz);', emission: EMI });
   }
   // live shadow: silhouette seen from the sun in a small image, then laid on the courtyard relief, only where the ground is lit
   ombreSol() {
@@ -106,21 +109,22 @@ export class Animaux {
   // are we looking at the courtyard? it is enough that an animal is in the image, large enough and not hidden by a wall; camera roughly still (a slow rotation is fine)
   observe(dt, cam) {
     const v = this._o ||= new V3(), d = this._d ||= new V3(), p = cam.position, D = p.distanceTo(this.centre)/M; cam.getWorldDirection(d); this.camV = cam;
-    const vit = this.prem ? 9 : p.distanceTo(this.pa)/M/Math.max(dt, .004)/Math.max(6, D), rot = this.prem ? 9 : d.angleTo(this.da)/Math.max(dt, .004); this.prem = false; this.pa.copy(p); this.da.copy(d);
+    const vit = this.prem ? 9 : p.distanceTo(this.pa)/M/Math.max(dt, .004)/Math.max(6, D), rot = this.prem ? 9 : d.angleTo(this.da)/Math.max(dt, .004); this.agite = !(vit < .14 && rot < .16); this.prem = false; this.pa.copy(p); this.da.copy(d);
     let mx = 0; const tg = Math.tan(cam.fov*Math.PI/360); for (const n of NOMS) { const b = this.b[n]; b.note = 0; if (D > REGLE.loin) continue; v.copy(b.o); v.y += 1.1*M; const e = p.distanceTo(v)/M; v.project(cam); const bord = Math.max(Math.abs(v.x), Math.abs(v.y)); if (v.z > 1 || bord > .97) continue; const h = 2.6/(2*tg*Math.max(1, e)); if (h < .012) continue; b.note = b.cache ? 0 : Math.min(h, .45)*(1-.55*bord*bord)*(e < 2.5 ? .3 : 1); mx = Math.max(mx, b.note); }
     this.vu = mx > 0; if (!this.vu) this.regard = Math.max(0, this.regard-2*dt); else if (vit < .14 && rot < .16) this.regard += dt; else this.regard = Math.max(0, this.regard-.5*dt);
   }
   // hidden by a wall? the graphics card counts whether at least one pixel of the animal was drawn (question asked twice per second, answer read later, without waiting)
   guette(b) {
     const g = this.R?.getContext(); if (!g?.createQuery) return; b.m.renderOrder = 1; let ouvert = false;
-    b.m.onBeforeRender = (R, s, cam) => { if (cam !== this.camV || b.rq || this.jeu.length > 1 || this.tA < (b.tq2 || 0) || this.occupe) return; b.rq = g.createQuery(); g.beginQuery(g.ANY_SAMPLES_PASSED, b.rq); ouvert = this.occupe = true; };
+    b.m.onBeforeRender = (R, s, cam) => { if (cam !== this.camV || b.rq || this.agite || this.jeu.length > 1 || this.tA < (b.tq2 || 0) || this.occupe) return; b.rq = g.createQuery(); g.beginQuery(g.ANY_SAMPLES_PASSED, b.rq); ouvert = this.occupe = true; };
     b.m.onAfterRender = () => { if (!ouvert) return; g.endQuery(g.ANY_SAMPLES_PASSED); ouvert = this.occupe = false; b.tq2 = this.tA+.5; b.tl = this.tA+.2; };
     b.lit = () => { if (!b.rq || ouvert || this.tA < b.tl) return; b.tl = this.tA+.1; if (g.getQueryParameter(b.rq, g.QUERY_RESULT_AVAILABLE)) { b.cache = !g.getQueryParameter(b.rq, g.QUERY_RESULT); g.deleteQuery(b.rq); b.rq = null; } };
   }
   // the first: the one seen best; then, among the visible ones, preferably those not yet seen moving
   choisit() { this.vus ||= {}; const L = NOMS.filter(n => this.b[n].t < 0 && this.b[n].note > 0), K = L.length > 1 ? L.filter(n => n !== this.dernier) : L, val = n => this.b[n].note/(1+3*(this.vus[n] || 0)); K.sort((a, b) => val(b)-val(a)); const n = K[0]; if (n) this.vus[n] = (this.vus[n] || 0)+1; return n; }
   maj(t, dt, ambiance, cam) {
-    if (!this.sol || this.mort) return false; const t0 = performance.now(); dt = va(dt || 0, 0, 1.5); this.tA += dt; for (const n of NOMS) this.b[n].lit?.(); this.observe(dt, cam);
+    if (!this.sol || this.mort) return false; const t0 = performance.now(); dt = va(dt || 0, 0, 1.5); this.tA += dt; if (this.agite) for (const n of NOMS) this.b[n].cache = false; else for (const n of NOMS) this.b[n].lit?.();          // answers read only when the camera is calm : reading one makes the page wait when the graphics card is behind ; meanwhile every animal counts as seen
+    this.observe(dt, cam);
     const ech = Math.tan(cam.fov*Math.PI/360)/.384, dist = cam.position.distanceTo(this.centre)/M*ech;
     if (this.alea && !this.calme && !this.jeu.length) { if (this.enCours) { this.enCours = false; this.suite = al(...REGLE.pause); } if (this.vu && dist < REGLE.pres) this.suite -= dt; if (this.suite <= 0 && this.regard > REGLE.attente && dist < REGLE.pres) { const n = this.choisit(); if (n) { this.joue(n); this.tours++; this.enCours = true; } } }          // the delay only elapses while someone is there
     // idle loop: whole when close, blended towards the exact pose as one moves away, frozen out of view or behind a wall

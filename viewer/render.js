@@ -3,26 +3,36 @@ import { THREE, COD, U } from './common.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 export const NIVEAUX = [1, .82, .67, .54];
+// depth blur: one pass, 24 spiral taps, radius = the pixel's circle of confusion. Mode 1: miniature (soft blur in front of and behind the focus); mode 2: distant background only. A tap counts only if its own blur reaches the centre: a sharp pixel (tower) never bleeds onto the background.
+// Same code in its own pass (fm) or read in place by the final pass (define FLOU).
+const flouU = () => ({ fT: { value: null }, fD: { value: null }, fPx: { value: new THREE.Vector2() }, fM: { value: 1 }, fF: { value: 3 }, fK: { value: 1 }, fNr: { value: new THREE.Vector2(.001, 40) }, fR: { value: 6 } });
+const FLOU = `uniform sampler2D fT,fD;uniform vec2 fPx,fNr;uniform float fM,fF,fK,fR;
+float lin(float z){return fNr.x*fNr.y/(fNr.y-(fNr.y-fNr.x)*z);}
+float F=3.;float coc(float z){float L=lin(z);float x;if(fM<1.5){x=max(0.,abs(L-F)/F-.35);x=1.-exp(-x*1.1);}else{float a0=max(F*3.,7.5);x=smoothstep(a0,a0*2.6,L);}return x*fR*fK;}
+vec3 flou(vec2 v){float z0=texture2D(fD,v).r;F=fF;if(F<0.){F=lin(texture2D(fD,vec2(.5)).r);if(F>fNr.y*.5)F=3.;}
+ float c0=coc(z0);vec4 o=texture2D(fT,v);if(c0<.35)return o.rgb;
+ vec3 a=o.rgb;float w=1.;float R=c0;for(int i=0;i<24;i++){float fi=float(i)+.5,r=sqrt(fi/24.),an=fi*2.39996;vec2 e=vec2(cos(an),sin(an))*r*R;float dr=length(e);vec2 u=v+e*fPx;float zs=texture2D(fD,u).r;float cs=coc(zs);float ww=clamp(cs-dr+1.,0.,1.);if(lin(zs)<lin(z0)*.97)ww*=clamp(cs/max(c0,1e-3),0.,1.);a+=texture2D(fT,u).rgb*ww;w+=ww;}
+ return a/w;}
+`;
 export class Rendu {
   constructor(R) {
     this.R = R; this.cibles = new Map(); this.w = this.h = 4; this.msaa = 4; this.fxaa = false; this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .4, .55, 1); this.force = 0; this.expo = 1; this.flou = 0; this.mise = 3; this.fort = 1; this.dep = false; this.fl = null; this.noir = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.noir.needsUpdate = true;
     // extraction: 16 taps covering the whole footprint of the small target, weighted by 1/(1+luminance); soft knee. Fixed output size, whatever the resolution level.
     this.ex = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, s: { value: 1 }, p: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: COD + `\n#define KARIS ${new URLSearchParams(location.search).get('karis') ?? .12}\nvarying vec2 v;uniform sampler2D t;uniform float s;uniform vec2 p;void main(){vec3 a=vec3(0.);float w=0.;for(int i=0;i<4;i++)for(int j=0;j<4;j++){vec2 o=(vec2(float(i),float(j))-1.5)*.5;vec3 c=min(dec(texture2D(t,v+o*p).rgb),12.);float l=max(c.r,max(c.g,c.b)),k=exp(-dot(o,o)*.9)/(1.+KARIS*l);float e=clamp(l-s*.4,0.,s*1.2);e=max(e*e/(2.4*s),l-s);a+=c*max(e,0.)/max(l,1e-4)*k;w+=k;}gl_FragColor=vec4(a/w,1.);}` });
 
-    // depth blur: one pass, 24 spiral taps, radius = the pixel's circle of confusion. Mode 1: miniature (soft blur in front of and behind the focus); mode 2: distant background only. A tap counts only if its own blur reaches the centre: a sharp pixel (tower) never bleeds onto the background.
-    this.fm = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, d: { value: null }, px: { value: new THREE.Vector2() }, m: { value: 1 }, f: { value: 3 }, k: { value: 1 }, nr: { value: new THREE.Vector2(.001, 40) }, rmax: { value: 6 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `varying vec2 v;uniform sampler2D t,d;uniform vec2 px,nr;uniform float m,f,k,rmax;
-float lin(float z){return nr.x*nr.y/(nr.y-(nr.y-nr.x)*z);}
-float F=3.;float coc(float z){float L=lin(z);float x;if(m<1.5){x=max(0.,abs(L-F)/F-.35);x=1.-exp(-x*1.1);}else{float a0=max(F*3.,7.5);x=smoothstep(a0,a0*2.6,L);}return x*rmax*k;}
-void main(){float z0=texture2D(d,v).r;F=f;if(F<0.){F=lin(texture2D(d,vec2(.5)).r);if(F>nr.y*.5)F=3.;}
- float c0=coc(z0);vec4 o=texture2D(t,v);if(c0<.35){gl_FragColor=o;return;}
- vec3 a=o.rgb;float w=1.;float R=c0;for(int i=0;i<24;i++){float fi=float(i)+.5,r=sqrt(fi/24.),an=fi*2.39996;vec2 e=vec2(cos(an),sin(an))*r*R;float dr=length(e);vec2 u=v+e*px;float zs=texture2D(d,u).r;float cs=coc(zs);float ww=clamp(cs-dr+1.,0.,1.);if(lin(zs)<lin(z0)*.97)ww*=clamp(cs/max(c0,1e-3),0.,1.);a+=texture2D(t,u).rgb*ww;w+=ww;}
- gl_FragColor=vec4(a/w,1.);}` });
-    this.q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tS: { value: null }, tH: { value: null }, uH: { value: 0 }, uE: { value: 1 }, uA: { value: 0 }, uF: { value: 0 }, uPx: { value: new THREE.Vector2() }, uG: { value: new THREE.Vector4(1, 0, 0, 0) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    this.fm = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: flouU(), vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 v;' + FLOU + 'void main(){gl_FragColor=vec4(flou(v),1.);}' });
+    this.q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: this.uq = { tS: { value: null }, tH: { value: null }, uH: { value: 0 }, uE: { value: 1 }, uA: { value: 0 }, uF: { value: 0 }, uPx: { value: new THREE.Vector2() }, uG: { value: new THREE.Vector4(1, 0, 0, 0) }, ...flouU() }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: COD + `varying vec2 v;uniform sampler2D tS,tH;uniform float uH,uE,uA,uF;uniform vec2 uPx;uniform vec4 uG;
+#ifdef FLOU
+${FLOU}
+#endif
 // cheap edge smoothing for the low quality (no MSAA): works on the packed colours, which are already compressed to 0..1
 float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
-vec3 fx(){vec3 M=texture2D(tS,v).rgb;if(uF<.5)return M;vec2 p=uPx;vec3 a=texture2D(tS,v+vec2(-1.,-1.)*p).rgb,b=texture2D(tS,v+vec2(1.,-1.)*p).rgb,c=texture2D(tS,v+vec2(-1.,1.)*p).rgb,d=texture2D(tS,v+vec2(1.,1.)*p).rgb;
+vec3 fx(){
+#ifdef FLOU
+return flou(v);
+#endif
+vec3 M=texture2D(tS,v).rgb;if(uF<.5)return M;vec2 p=uPx;vec3 a=texture2D(tS,v+vec2(-1.,-1.)*p).rgb,b=texture2D(tS,v+vec2(1.,-1.)*p).rgb,c=texture2D(tS,v+vec2(-1.,1.)*p).rgb,d=texture2D(tS,v+vec2(1.,1.)*p).rgb;
  float lM=lu(M),lA=lu(a),lB=lu(b),lC=lu(c),lD=lu(d),mn=min(lM,min(min(lA,lB),min(lC,lD))),mx=max(lM,max(max(lA,lB),max(lC,lD)));if(mx-mn<max(.07,mx*.25))return M;
  vec2 g=vec2(-((lA+lB)-(lC+lD)),(lA+lC)-(lB+lD));float r=1./(min(abs(g.x),abs(g.y))+max((lA+lB+lC+lD)*.03125,.0078));g=clamp(g*r,-8.,8.)*p;
  vec3 q=.5*(texture2D(tS,v+g*(1./3.-.5)).rgb+texture2D(tS,v+g*(2./3.-.5)).rgb),w=q*.5+.25*(texture2D(tS,v-g*.5).rgb+texture2D(tS,v+g*.5).rgb);float lw=lu(w);return lw<mn||lw>mx?q:w;}
@@ -32,8 +42,16 @@ void main(){vec3 c=dec(fx())+uH*texture2D(tH,v).rgb;c=clamp(c,0.,200.)*uE;
  // une lueur très vive vire au clair au lieu de rester d'une seule couleur ; puis étalonnage : uG = (saturation, vert vers olive, ombres bleues, lumières chaudes)
  float mx=max(c.r,max(c.g,c.b));c=mix(c,vec3(mx),.25*smoothstep(1.,7.,mx));c=f(c);float y=dot(c,vec3(.2126,.7152,.0722)),ve=max(0.,c.g-max(c.r,c.b));c+=ve*uG.y*vec3(.42,-.30,.06);c=mix(vec3(y),c,uG.x);c*=1.+uG.z*(1.-smoothstep(0.,.35,y))*vec3(-.10,-.01,.14)+uG.w*smoothstep(.25,.9,y)*vec3(.04,.008,-.06);c=clamp(c,0.,1.);
  c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));c*=1.-uA*smoothstep(.55,1.,v.y);float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;gl_FragColor=vec4(c+n/255.,1.);}` }));
+    // same final pass with the depth of field read in place (one full-screen pass less), used when the scene target has the size of the canvas
+    this.qf = new FullScreenQuad(Object.assign(this.q.material.clone(), { uniforms: this.uq, defines: { FLOU: 1 } })); this.fusion = true;
   }
   taille(w, h, msaa = 4) { if (w === this.w && h === this.h && msaa === this.msaa) return; this.w = w; this.h = h; this.msaa = msaa; for (const c of this.cibles.values()) c.dispose(); this.cibles.clear(); this.fl?.dispose(); this.fl = null; this.bloom.setSize(w/2, h/2); }
+  // every pass's shader compiled ahead (KHR_parallel_shader_compile when present) : the separate depth of field and the plain final pass are first used when the resolution drops while moving, the halo at nightfall
+  // one program at a time, pas() between two (a displayed frame) : never a long stall of the graphics process
+  async chauffe(cam, pas = async () => {}) {
+    const R = this.R, b = this.bloom, q = b._fsQuad, L = [[this.q._mesh, null, null], [this.qf._mesh, null, null], ...[this.fm, this.ex, ...b.separableBlurMaterials, b.compositeMaterial].map(m => [q._mesh, m, b.renderTargetBright])];
+    for (const [o, m, c] of L) { const r = R.getRenderTarget(), a = o.material; if (m) o.material = m; R.setRenderTarget(c); let p; try { p = R.compileAsync(o, cam); } finally { o.material = a; R.setRenderTarget(r); } await p.catch(() => {}); await pas(); }
+  }
   cible(n) { let c = this.cibles.get(n); if (!c) this.cibles.set(n, c = new THREE.WebGLRenderTarget(Math.max(4, Math.round(this.w*NIVEAUX[n])), Math.max(4, Math.round(this.h*NIVEAUX[n])), { type: THREE.HalfFloatType, samples: this.msaa, depthTexture: this.dep ? Object.assign(new THREE.DepthTexture(Math.max(4, Math.round(this.w*NIVEAUX[n])), Math.max(4, Math.round(this.h*NIVEAUX[n])), THREE.FloatType), {}) : null })); return c; }
   halo(tex) {          // extraction, blurs, sum: the steps of UnrealBloomPass, without the final blend into the MSAA target
     const R = this.R, b = this.bloom, q = b._fsQuad, va = (m, c) => { q.material = m; R.setRenderTarget(c); q.render(R); }; this.ex.uniforms.t.value = tex; this.ex.uniforms.s.value = b.threshold; this.ex.uniforms.p.value.set(1/b.renderTargetBright.width, 1/b.renderTargetBright.height); va(this.ex, b.renderTargetBright); let e = b.renderTargetBright;
@@ -43,18 +61,19 @@ void main(){vec3 c=dec(fx())+uH*texture2D(tH,v).rgb;c=clamp(c,0.,200.)*uE;
   // top of the image slightly deeper across the full width, like a gradient filter: the white title stays readable, without a stain around it (a = 0: nothing)
   coin(a) { this.q.material.uniforms.uA.value = a ? .12 : 0; }
   // calibration: s = 4 season weights, n = night (0 to 1)
-  saison(s, n) { const m = (a, nu) => { const j = a.reduce((x, v, i) => x+v*s[i], 0); return j+(nu-j)*n; }; this.q.material.uniforms.uG.value.set(m([1.02, 1.10, 1.02, 1.02], 1.06), m([.5, .65, .3, .2], .2), m([.5, .5, .45, .9], .8), m([.8, .9, 1, 1], 1.8)); this.expo = m([.90, .97, .88, .74], 1.0); }
+  saison(s, n) { const m = (a, nu) => { const j = a.reduce((x, v, i) => x+v*s[i], 0); return j+(nu-j)*n; }; this.q.material.uniforms.uG.value.set(m([.98, 1.01, 1.0, 1.0], 1.06), m([.5, .65, .3, .2], .2), m([.4, .4, .4, .65], .5), m([.7, .75, 1, .6], 1.4)); this.expo = m([.90, .97, .88, .74], 1.0); }
   // depth blur: active only if a value is requested; the targets are rebuilt (with readable depth) on change
+  regleFlou(u, c, cam) { u.fT.value = c.texture; u.fD.value = c.depthTexture; u.fPx.value.set(1/c.width, 1/c.height); u.fM.value = this.flou; u.fF.value = this.mise; u.fK.value = this.fort; u.fNr.value.set(cam.near, cam.far); u.fR.value = c.height*(this.flou === 1 ? .0075 : .011); }
   flouPasse(c, cam) {
-    const u = this.fm.uniforms, R = this.R;
+    const R = this.R;
     if (!this.fl || this.fl.width !== c.width || this.fl.height !== c.height) { this.fl?.dispose(); this.fl = new THREE.WebGLRenderTarget(c.width, c.height, { type: THREE.HalfFloatType }); }
-    u.t.value = c.texture; u.d.value = c.depthTexture; u.px.value.set(1/c.width, 1/c.height); u.m.value = this.flou; u.f.value = this.mise; u.k.value = this.fort; u.nr.value.set(cam.near, cam.far); u.rmax.value = c.height*(this.flou === 1 ? .0075 : .011);
+    this.regleFlou(this.fm.uniforms, c, cam);
     const q = this.bloom._fsQuad; q.material = this.fm; R.setRenderTarget(this.fl); q.render(R); return this.fl;
   }
   image(scene, cam, n) {
     const on = this.flou > 0; if (on !== this.dep) { this.dep = on; for (const c of this.cibles.values()) c.dispose(); this.cibles.clear(); }
-    const R = this.R, c = this.cible(n), u = this.q.material.uniforms; R.setRenderTarget(c); R.render(scene, cam); const halo = this.force > .02;
-    const src = on ? this.flouPasse(c, cam) : c;
-    if (halo) this.halo(c.texture); u.tS.value = src.texture; u.tH.value = halo ? this.bloom.renderTargetsHorizontal[0].texture : this.noir; u.uH.value = halo ? this.force*1.3 : 0; u.uE.value = this.expo; u.uF.value = this.fxaa ? 1 : 0; u.uPx.value.set(1/src.width, 1/src.height); R.setRenderTarget(null); this.q.render(R); return c;
+    const R = this.R, c = this.cible(n), u = this.q.material.uniforms; R.setRenderTarget(c); R.render(scene, cam); const halo = this.force > .02, ac = R.autoClear;
+    const cv = R.domElement, fus = on && this.fusion && !this.fxaa && c.width === cv.width && c.height === cv.height, src = on && !fus ? (R.autoClear = false, this.flouPasse(c, cam)) : c; R.autoClear = ac; if (fus) this.regleFlou(u, c, cam);          // fused : the final pass samples the scene target at its own texel centres, so the blur is computed exactly where the separate pass would have stored it
+    if (halo) this.halo(c.texture); u.tS.value = src.texture; u.tH.value = halo ? this.bloom.renderTargetsHorizontal[0].texture : this.noir; u.uH.value = halo ? this.force*1.3 : 0; u.uE.value = this.expo; u.uF.value = this.fxaa ? 1 : 0; u.uPx.value.set(1/src.width, 1/src.height); R.setRenderTarget(null); R.autoClear = false; (fus ? this.qf : this.q).render(R); R.autoClear = ac; return c;          // depth of field and final pass : opaque full-screen quads without depth test, every pixel written, so no clear before them
   }
 }

@@ -61,18 +61,24 @@ export function masquesSolBleu(ma0, PL) {
 }
 // mesh : one quad per drawn cell (sol_bleu_maille.bin) ; the material reads the height from its uH texture, position holds the grid indices. Near the outside (value 2) a steep quad would hang on the outer face of a wall : not drawn
 // Cut in tiles of TU cells, each with its own box : only the tiles in the field of view are drawn (same quads, same vertices, so the same image)
-const TU = 150;
+const TU = 150, EC = .03/S, EB = .005/S, PRESF = .1;          // light ground (low quality) : 2 x 2 and 4 x 4 cells become one quad where the surface stays within 3 cm of it, 5 mm on its rim (no slit) ; full mesh within PRESF (30 m) of the camera
+// first drawing indices of each tile : full mesh, then light mesh
+export function allegeSolBleu(o, cam, oui) { if (o) for (const m of o.children) { const u = m.userData, k = oui && m.geometry.boundingBox.distanceToPoint(cam.position) > PRESF ? 1 : 0; if (u.k !== k) { u.k = k; m.geometry.setDrawRange(k ? u.n : 0, k ? u.l : u.n); } } }
 export function maillageSolBleu(mat) {
   if (!G) return null;
   const { maille, dess, n: [nz, nx], X0, Z0, PAS } = G, raide = q => { const a = dess[q], b = dess[q+1], c = dess[q+nx], e = dess[q+nx+1]; return Math.max(a, b, c, e)-Math.min(a, b, c, e) > 1/S; }, b = q => maille[q], ix = new Int32Array(nz*nx).fill(-1), o = new THREE.Group(); o.name = 'sol_bleu'; o.matrixAutoUpdate = false;
+  const plat = (i, j, s, Q) => { for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) if (!Q.has((i+a)*nx+j+b)) return false; const h = (a, b) => dess[(i+a)*nx+j+b], A = h(0, 0), C = h(s, 0), E = h(s, s), F = h(0, s);
+    for (let a = 0; a <= s; a++) for (let b = 0; b <= s; b++) { const u = a/s, w = b/s, p = u >= w ? A+u*(C-A)+w*(E-C) : A+w*(F-A)+u*(E-F); if (Math.abs(h(a, b)-p) > (a === 0 || b === 0 || a === s || b === s ? EB : EC)) return false; } return true; };
   for (let I0 = 0; I0 < nz-1; I0 += TU) for (let J0 = 0; J0 < nx-1; J0 += TU) {
-    const P = [], I = [], vus = []; let lo = 1e9, hi = -1e9; const v = (i, j) => { const q = i*nx+j; if (ix[q] < 0) { ix[q] = P.length/3; vus.push(q); P.push(i, j, 0); const h = dess[q]; if (h < lo) lo = h; if (h > hi) hi = h; } return ix[q]; };
-    for (let i = I0; i < Math.min(nz-1, I0+TU); i++) for (let j = J0; j < Math.min(nx-1, J0+TU); j++) { const q = i*nx+j; if (!b(q) || !b(q+1) || !b(q+nx) || !b(q+nx+1)) continue; if (maille[q] === 2 && raide(q)) continue; const a = v(i, j), c = v(i+1, j), e = v(i+1, j+1), f = v(i, j+1); I.push(a, c, e, a, e, f); }
+    const P = [], I = [], vus = [], Q = new Map(), LE = []; let lo = 1e9, hi = -1e9; const v = (i, j) => { const q = i*nx+j; if (ix[q] < 0) { ix[q] = P.length/3; vus.push(q); P.push(i, j, 0); const h = dess[q]; if (h < lo) lo = h; if (h > hi) hi = h; } return ix[q]; };
+    for (let i = I0; i < Math.min(nz-1, I0+TU); i++) for (let j = J0; j < Math.min(nx-1, J0+TU); j++) { const q = i*nx+j; if (!b(q) || !b(q+1) || !b(q+nx) || !b(q+nx+1)) continue; if (maille[q] === 2 && raide(q)) continue; const a = v(i, j), c = v(i+1, j), e = v(i+1, j+1), f = v(i, j+1); I.push(a, c, e, a, e, f); Q.set(q, 1); }
+    for (const s of [4, 2]) for (let i = Math.ceil(I0/s)*s; i+s <= Math.min(nz-1, I0+TU); i += s) for (let j = Math.ceil(J0/s)*s; j+s <= Math.min(nx-1, J0+TU); j += s) if (plat(i, j, s, Q)) { for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) Q.delete((i+a)*nx+j+b); const a = v(i, j), c = v(i+s, j), e = v(i+s, j+s), f = v(i, j+s); LE.push(a, c, e, a, e, f); }
+    for (const q of Q.keys()) { const i = Math.floor(q/nx), j = q%nx, a = v(i, j), c = v(i+1, j), e = v(i+1, j+1), f = v(i, j+1); LE.push(a, c, e, a, e, f); }
     for (const q of vus) ix[q] = -1; if (!I.length) continue;
     const g = new THREE.BufferGeometry(), k = P.length/3, p = new THREE.BufferAttribute(new Float32Array(P), 3);
-    g.setAttribute('position', p); g.setAttribute('normal', p); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(2*k), 2)); g.setAttribute('aP', new THREE.BufferAttribute(new Float32Array(k).fill(16), 1)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(I), 1));
+    g.setAttribute('position', p); g.setAttribute('normal', p); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(2*k), 2)); g.setAttribute('aP', new THREE.BufferAttribute(new Float32Array(k).fill(16), 1)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(I.concat(LE)), 1)); g.setDrawRange(0, I.length);
     g.boundingBox = new THREE.Box3(new THREE.Vector3(X0+J0*PAS, lo-SOUS, Z0+I0*PAS), new THREE.Vector3(X0+(J0+TU+1)*PAS, hi+SOUS, Z0+(I0+TU+1)*PAS)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-    const m = new THREE.Mesh(g, mat); m.name = 'sol_bleu'; m.receiveShadow = true; m.matrixAutoUpdate = false; m.raycast = () => {}; o.add(m);
+    const m = new THREE.Mesh(g, mat); m.name = 'sol_bleu'; m.userData = { n: I.length, l: LE.length, k: 0 }; m.receiveShadow = true; m.matrixAutoUpdate = false; m.raycast = () => {}; o.add(m);
   }
   o.geometry = { dispose() { for (const m of o.children) m.geometry.dispose(); } }; return o;          // terrain.js frees the ground through .geometry.dispose()
 }

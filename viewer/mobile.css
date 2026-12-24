@@ -1,0 +1,64 @@
+/* Phones and tablets only : everything hangs on html.mob, set by mobile.js when the main pointer is a finger. The desktop page is not concerned.
+   One bar of modes at the bottom, one sheet above it, three round buttons at the top right. --st --sr --sb --sl : notches and home bar. */
+html.mob{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--bas:calc(max(8px,var(--sb)) + 66px);--larg:min(560px,calc(100vw - 16px - var(--sl) - var(--sr)));--D:min(108px,calc((100vw - 48px)/3));overscroll-behavior:none;-webkit-text-size-adjust:100%}
+html.mob body{overscroll-behavior:none;touch-action:manipulation;-webkit-touch-callout:none}
+html.mob canvas#vue,html.mob body>canvas{height:100dvh!important}
+html.mob button{touch-action:manipulation}
+html.mob #titre{left:calc(14px + var(--sl));right:auto;top:calc(12px + var(--st));width:104px}
+/* bar of modes */
+html.mob #gauche{left:calc(50% + (var(--sl) - var(--sr))/2);bottom:max(8px,var(--sb));width:var(--larg);transform:translateX(-50%);gap:8px;max-height:none}
+html.mob #barre{padding:4px}
+html.mob #modes{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+html.mob #modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:50px;padding:4px 0;font-size:11px;letter-spacing:.02em;line-height:1.1;white-space:nowrap}
+html.mob #modes button::before{display:none}html.mob #modes svg{display:block;width:21px;height:21px;flex:none}
+/* sheet : scenes in one row that slides, places in two columns */
+html.mob #corps{overflow:visible;padding:0}
+html.mob #vigB{top:4px;right:4px;width:40px;height:40px;padding:10px;background:none}
+html.mob #camListe:not([hidden]){display:grid;grid-template:auto/none;grid-auto-flow:column;grid-auto-columns:138px;justify-content:start;gap:6px;padding:50px 8px 8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+html.mob #camListe::-webkit-scrollbar,html.mob #camListe .onglets::-webkit-scrollbar{display:none}
+html.mob #camListe .vig{grid-row:1}html.mob #camListe button.vig{width:138px}html.mob #camListe button.vig img{opacity:1}
+html.mob #camListe .onglets{position:absolute;left:4px;right:48px;top:2px;margin:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+html.mob #camListe .onglets button{flex:1 0 auto;min-height:44px;padding:0 11px;font-size:12px;letter-spacing:.02em}
+html.mob #poi:not([hidden]){padding:8px 44px 8px 8px;gap:4px}html.mob #poi button{min-height:44px;padding:4px 6px 4px 28px;font-size:12px;letter-spacing:.02em;white-space:normal;line-height:1.15}html.mob #poi button::before{left:11px}
+html.mob #opac{padding:0 16px 6px;font-size:15px;min-height:44px}html.mob #sous.plie #opac{padding:0 16px}html.mob #opac input{height:44px}
+html.mob #opac input::-webkit-slider-thumb{width:26px;height:26px;margin-top:-11.5px}html.mob #opac input::-moz-range-thumb{width:24px;height:24px}
+/* round buttons, top right */
+html.mob #pied,html.mob #aide,html.mob #mobReg,html.mob body #rtBouton{position:fixed;left:auto;right:calc(12px + var(--sr));bottom:auto;transform:none;width:44px;height:44px}
+html.mob #mobReg{top:calc(12px + var(--st))}html.mob #pied{top:calc(64px + var(--st))}html.mob #aide{top:calc(116px + var(--st));font-size:17px}html.mob body #rtBouton{top:calc(168px + var(--st))}
+html.mob #mobReg,html.mob #v_carte{display:grid;place-items:center;width:44px;height:44px;padding:10px;border-radius:50%;color:var(--parch);background:var(--fond);border:1px solid var(--filet);box-shadow:0 8px 26px rgba(0,0,0,.30);z-index:1}
+html.mob #v_carte::before,html.mob #v_carte::after{display:none}html.mob #v_carte svg,html.mob #mobReg svg{display:block;width:22px;height:22px}
+html.mob #v_carte .x,html.mob #v_carte.on .c{display:none}html.mob #v_carte.on .x{display:block}
+html.mob #mobReg.on,html.mob #aide.on{color:#f6e8c2;border-color:rgba(230,201,143,.8);background:rgba(75,55,30,.92)}
+/* season, time, weather : on demand */
+html.mob #droite{display:none}html.mob body.reglages #droite{display:block;left:calc(50% + (var(--sl) - var(--sr))/2);right:auto;bottom:var(--bas);transform:translateX(-50%)}html.mob body.reglages #corps{display:none}
+html.mob #cadrans{gap:6px;padding:12px 10px 8px}html.mob .cadran{width:var(--D)}html.mob button.rd{width:40%;height:40%;padding:8%;color:rgba(232,217,181,.78)}html.mob .nomC{font-size:11px;letter-spacing:.06em}
+html.mob #mtn{width:14px;height:14px;margin:-7px 0 0 -7px}
+/* help and messages */
+html.mob #aideP{right:calc(64px + var(--sr));top:calc(12px + var(--st));width:min(320px,calc(100vw - 78px - var(--sl) - var(--sr)));max-height:calc(100dvh - 24px - var(--st) - var(--sb));overflow:auto;overscroll-behavior:contain;z-index:3;font-size:15px}
+html.mob #qualSel div{grid-template-columns:1fr 1fr}html.mob #qualSel button{min-height:44px;font-size:14px}
+html.mob #toast{top:calc(66px + var(--st));min-width:0;max-width:calc(100vw - 140px)}html.mob #etat{top:calc(66px + var(--st))}
+/* map : larger touch area around each name, without moving the names */
+html.mob #carte .cet button::after{content:"";position:absolute;inset:-9px -5px}
+/* owl flight : bare screen, a stick under the finger, one button to speed up */
+html.mob body.en-vol #gauche,html.mob body.en-vol #droite,html.mob body.en-vol #pied,html.mob body.en-vol #aide,html.mob body.en-vol #aideP,html.mob body.en-vol #mobReg,html.mob body.en-vol #rtBouton,html.mob body.en-vol #titre{display:none}
+html.mob #volSort{right:calc(12px + var(--sr));top:calc(12px + var(--st));min-width:76px;color:var(--parch);background:var(--fond);border:1px solid var(--filet);border-radius:22px;font:700 13px/1 var(--titres)}
+html.mob #volAide{bottom:auto;top:calc(70px + var(--st));width:max-content;max-width:calc(100vw - 32px);white-space:normal;text-align:center;font:17px/1.35 var(--textes)}
+#mobVite,#mobManche{display:none}
+html.mob body.en-vol #mobVite{display:grid;place-items:center;position:fixed;right:calc(20px + var(--sr));bottom:calc(28px + var(--sb));width:84px;height:84px;padding:0;border-radius:50%;color:var(--parch);background:rgba(25,19,13,.55);border:1px solid var(--filet);font:700 12px/1 var(--titres);touch-action:none;z-index:3}
+html.mob body.en-vol #mobVite.on{color:#f6e8c2;background:rgba(120,88,46,.75);border-color:var(--or-vif)}
+html.mob body.en-vol #mobManche{display:block;position:fixed;left:0;top:0;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:1px solid rgba(245,232,205,.5);background:rgba(25,19,13,.18);pointer-events:none;opacity:0;transition:opacity .2s;z-index:3}
+html.mob body.en-vol #mobManche.on{opacity:1}#mobManche i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(245,232,205,.5)}
+/* phone held sideways : low bar, sheet and dials kept out of the middle */
+@media (max-height:500px) and (orientation:landscape){
+  html.mob{--bas:calc(max(8px,var(--sb)) + 54px);--D:104px;--larg:min(560px,calc(100vw - 24px - var(--sl) - var(--sr)))}
+  html.mob #modes button{flex-direction:row;gap:6px;min-height:44px;padding:0 2px}html.mob #modes svg{width:17px;height:17px}
+  html.mob #camListe:not([hidden]){grid-auto-columns:116px}html.mob #camListe button.vig{width:116px}
+  html.mob #poi:not([hidden]){grid-template-columns:repeat(3,1fr)}
+  html.mob body.reglages #droite{left:auto;right:calc(64px + var(--sr));top:calc(10px + var(--st));bottom:auto;transform:none}
+  html.mob #qualSel div{grid-template-columns:repeat(4,1fr)}html.mob #qualSel button{font-size:12.5px}html.mob #aideP{width:min(400px,calc(100vw - 78px - var(--sl) - var(--sr)))}
+  html.mob #volAide{top:calc(14px + var(--st));max-width:60vw}
+}
+/* second round */
+html.mob body.liste #pied{display:block}
+html.mob #carte .cecrit{top:calc(18px + var(--st));width:calc(100% - 150px - var(--sl) - var(--sr))}
+@media (min-width:700px) and (min-height:700px){html.mob #titre{width:150px}html.mob #modes button{font-size:12.5px}html.mob #camListe:not([hidden]){grid-auto-columns:160px}html.mob #camListe button.vig{width:160px}}

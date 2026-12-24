@@ -3,6 +3,7 @@
 // The view turns once, the shortest way, from the first heading to the last : never a looked-at point, which would whirl when the camera passes close to it.
 //   const t = trajet(bornes, P0, q0, P1, q1, site)   // P : positions, q : orientations, site : place to face when both ways round are as long ; t.pos(u), t.oriente(u, q), t.duree (s), t.ok
 import { THREE, Y_LAC, va } from './common.js';
+import { passage } from './passageways.js';
 const m = 1/293, MARGE = 5*m;
 // height below which the camera must not go at (x, z)
 export function plancher(b, x, z) { return Math.max(Math.max(Y_LAC, b.sol(x, z))+6*m, Math.max(b.cime(x, z), b.sommet(x, z))+MARGE, b.toit(x, z)+MARGE); }
@@ -12,7 +13,19 @@ const axe = (P, T) => new THREE.Vector3(T.x-P.x, 0, T.z-P.z).normalize();
 function abri(b, P, T, force = false) { if (!force && b.toit(P.x, P.z) < P.y-.5*m) return null; const d = axe(P, T); for (let k = 2; k < 80; k++) { const q = P.clone().addScaledVector(d, k*m); if (b.toit(q.x, q.z) < q.y-1.5*m) { const o = P.clone().addScaledVector(d, (k+25)*m); o.y = Math.max(o.y, b.sol(o.x, o.z)+2*m); return o; } } return null; }
 // heading, pitch and roll of an orientation (order Y, X, Z)
 const angles = q => new THREE.Euler().setFromQuaternion(q, 'YXZ'), tour = a => a-2*Math.PI*Math.round(a/(2*Math.PI));
+// flight along a real way (passages.js : arch, porch, cloister bay). The view holds one heading on the way, the one of the longest leg, when that costs little turning ;
+// otherwise it turns once, the shortest way, from the first heading to the last (two views that look the same way : the camera simply backs up)
+function couloir(P, q0, q1) {
+  const S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i-1]+P[i].distanceTo(P[i-1])); const NP = P.length-1, L = S[NP];
+  const pos = (u, o = new THREE.Vector3()) => { const s = lisse(va(u, 0, 1))*L; let lo = 0, hi = NP; while (hi-lo > 1) { const k = (lo+hi) >> 1; if (S[k] < s) lo = k; else hi = k; } return o.lerpVectors(P[lo], P[hi], S[hi] > S[lo] ? (s-S[lo])/(S[hi]-S[lo]) : 0); };
+  const e0 = angles(q0), e1 = angles(q1), a = pos(.4), z = pos(.6), H = Math.atan2(a.x-z.x, a.z-z.z), d0 = tour(H-e0.y), d1 = tour(e1.y-H), dd = tour(e1.y-e0.y), via = Math.abs(d0)+Math.abs(d1) < Math.min(3.75, Math.abs(dd)+1.4), e = new THREE.Euler(0, 0, 0, 'YXZ');
+  const w = (u, a, b) => lisse(va((u-a)/(b-a), 0, 1));
+  const oriente = (u, o = new THREE.Quaternion()) => { const s = lisse(va(u, 0, 1)), g = w(u, 0, .6), h = w(u, .4, 1); e.set(e0.x*(1-g)+e1.x*h, via ? e0.y+d0*g+d1*h : e0.y+dd*w(u, .05, .95), e0.z*(1-s)+tour(e1.z)*s); return o.setFromEuler(e); };
+  const duree = va(Math.max(1.6+L/m/12, (via ? Math.max(Math.abs(d0), Math.abs(d1))*1.875/.6 : Math.abs(dd)*1.875/.9)/(75*Math.PI/180)), 2.4, 7);
+  return { pos, oriente, duree, ok: true, L, hauteur: 0, abri: [0, 1], passage: true };
+}
 export function trajet(b, P0, q0, P1, q1, site, force = false) {
+  const voie = passage(P0, P1); if (voie) return couloir(voie, q0, q1);
   const av = (P, q) => new THREE.Vector3(0, 0, -1).applyQuaternion(q).add(P), T0 = av(P0, q0), T1 = av(P1, q1), O0 = P0, O1 = P1;
   const A0 = abri(b, P0, T0, force), A1 = abri(b, P1, T1, force), Q0 = P0, Q1 = P1; if (A0) P0 = A0; if (A1) P1 = A1;
   const D = P0.distanceTo(P1), H = new THREE.Vector3(P1.x-P0.x, 0, P1.z-P0.z), N = Math.min(600, Math.max(60, Math.ceil(D/(.8*m))));

@@ -7,10 +7,10 @@
  "hauteur": 2320,
  "metres_par_unite": 0.293,
  "note": "projection orthogonale, nord en haut ; u=(x-x0)/(x1-x0), v=(z-z0)/(z1-z0)",
- "nb_hachures": 513,
- "arbres": 2432,
- "ponts_px": 15176,
- "nb_batiments": 211,
+ "nb_hachures": 527,
+ "arbres": 2415,
+ "ponts_px": 13907,
+ "nb_batiments": 218,
  "pistes": [
   {
    "nom": "A : lisi\u00e8re, c\u00f4t\u00e9 stade -> grand logis cr\u00e9nel\u00e9",
@@ -7632,7 +7632,7 @@
    "ancre": [
     -0.29,
     -0.453,
-    -0.491
+    -0.584
    ],
    "dist": 420
   },

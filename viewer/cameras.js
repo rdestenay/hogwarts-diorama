@@ -2,10 +2,10 @@
 const lis = u => fetch(u, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
 import { GROUPES, GROUPE_AUTRE, camera, CATEGORIES } from './texts.js';
 export async function camerasDonnees(poses) {
-  const [m, t, eau, cor, tea, amb] = await Promise.all(['/profondeur_mono/model.json', '/terrain_3d/cameras_terrain.json', './cameras_water.json', '../cameras_corrected.json', '/quidditch_3d/cameras_teaser.json', './cameras_ambience.json'].map(lis)), C = {};
+  const [m, t, eau, cor, tea, amb, sc] = await Promise.all(['/profondeur_mono/model.json', '/terrain_3d/cameras_terrain.json', './cameras_water.json', '../cameras_corrected.json', '/quidditch_3d/cameras_teaser.json', './cameras_ambience.json', './scene_cameras.json'].map(lis)), C = {};
   const ajoute = (d, rang, neuves = true) => { for (const c in d ?? {}) if (C[c] || neuves) C[c] = { rang, ...C[c], ...d[c] }; };
   ajoute(m?.cams, 0); if (poses === 'terrain') ajoute(t?.cams, 0, false); if (poses !== 'modele') ajoute(eau, 0, false);          // water: poses the model places under the lake, readjusted just above
-  ajoute(cor, 1); ajoute(tea, 2); for (const c in C) { const k = C[c]; if (!k.R || !k.C || !k.f || !k.W || !k.image) { delete C[c]; continue; } k.ambiance = amb?.[c] ?? k.ambiance; k.label = camera(c); k.groupe = GROUPES[k.image.split('/').find(x => x !== '..')] ?? GROUPE_AUTRE; }
+  ajoute(cor, 1); ajoute(tea, 2); ajoute(sc, 3); for (const c in C) { const k = C[c]; if (!k.R || !k.C || !k.f || !k.W || !k.image) { delete C[c]; continue; } k.ambiance = amb?.[c] ?? k.ambiance; k.label = camera(c); k.groupe = GROUPES[k.image.split('/').find(x => x !== '..')] ?? GROUPE_AUTRE; }
   return C;
 }
 // Thumbnail grid, one tab per category (CATEGORIES); the name stays as tooltip and for screen readers. Thumbnails are film stills (black bars removed), loaded only when shown.
@@ -19,7 +19,7 @@ export function listeCameras(C, hote, choisit) {
   });
   barre.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const l = [...barre.children], n = (l.indexOf(document.activeElement)+d+l.length)%l.length; ouvre(n, true); l[n].focus(); };
   let n0 = 0; try { n0 = Math.min(+localStorage.getItem(cle) || 0, cats.length-1); } catch {} ouvre(n0);
-  let der = null; listeCameras.obs = new MutationObserver(() => { const v = hote.querySelector('.vig.on'); if (v !== der) { der = v; if (v?.hidden) ouvre(+v.dataset.n, true); } }); listeCameras.obs.observe(hote, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  let der = null; listeCameras.obs = new MutationObserver(() => { const l = [...hote.querySelectorAll('.vig.on')], c = l[0]?.dataset.c; if (c !== der) { der = c; if (l.length && l.every(v => v.hidden)) ouvre(+l[0].dataset.n, true); }          /* a scene may stand in two tabs : the open tab stays if it holds it */ }); listeCameras.obs.observe(hote, { subtree: true, attributes: true, attributeFilter: ['class'] });
 }
 // black bars of the film (top and bottom, same height): removed from the overlay
 export const imageFilm = k => k.film ?? (k.image ? '/editeur_chateau/' + k.image : '');

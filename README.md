@@ -31,10 +31,6 @@ Each promo scene of the viewer matches a still from the film. In every image bel
 
 ![Great Hall from above: film still above, our model below](comparisons/great_hall_from_above.jpg)
 
-### Flying lesson below the castle
-
-![Flying lesson below the castle: film still above, our model below](comparisons/flying_lesson_below_the_castle.jpg)
-
 ### Broom flight past the castle
 
 ![Broom flight past the castle: film still above, our model below](comparisons/broom_flight_past_the_castle.jpg)
@@ -86,6 +82,10 @@ Each promo scene of the viewer matches a still from the film. In every image bel
 ### Goal hoops, winter match
 
 ![Goal hoops, winter match: film still above, our model below](comparisons/goal_hoops_winter_match.jpg)
+
+### Flying lesson below the castle
+
+![Flying lesson below the castle: film still above, our model below](comparisons/flying_lesson_below_the_castle.jpg)
 
 
 ## Marauder's Map

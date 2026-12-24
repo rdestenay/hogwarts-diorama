@@ -56,12 +56,12 @@ export class Oiseau {
   maj(v, dt, pli = 0, sobre = false) {
     const k = (a, b, t) => a+(b-a)*(1-Math.exp(-t*dt)), monte = Math.max(0, v.tangage-.06), desc = Math.max(0, -v.tangage-.05); this.pli = k(this.pli, pli, 5);
     // it flaps its wings when climbing, when accelerating and when pulling free; otherwise it glides, with a few wingbeats now and then; when descending the wings stay outstretched
-    let A = 0; if (v.aBattre > 0) { A = .66; this.coups = Math.max(this.coups, 1); } else if (v.battre) A = .62;          // it only flaps its wings when asked (each flap = one surge); otherwise it glides
+    let A = 0; if (v.aBattre > 0) { A = .66; this.coups = Math.max(this.coups, 1); } else if (v.battre || v.tient) A = .62; { const x = Math.min(1, Math.max(0, ((v.allure || 0)-.2)/.45)); A *= 1-.86*x*x*(3-2*x); }          /* the faster she goes, the shallower the beats : at high speed the wings stay stretched, almost still */          // it only flaps its wings when asked (each flap = one surge); otherwise it glides
     const f = 2.3+Math.min(3.2, (v.cadence || 0)*.75), av = this.ph; if (A || this.amp > .02) this.ph += dt*6.2832*f; if (Math.floor(this.ph/6.2832) > Math.floor(av/6.2832) && v.aBattre > 0) v.aBattre--; this.amp = k(this.amp, A*(1-this.pli), A > this.amp ? 4 : 2.2); if (this.ph > 6283) this.ph -= 6283.2;
     // the wing's downstroke is slower than its upstroke; the hand follows the arm a quarter beat behind
     const p = this.ph-.35*Math.cos(this.ph), s = Math.sin(p), r = Math.sin(p-1.05), a = this.amp; this.lev = k(this.lev, desc > .02 ? .16+.2*Math.min(.5, desc) : .10, 2); const u = this.u; u.uA.value.set(this.pli, this.lev+a*(s*.95+.08), -.02+a*(r*.80-.10)-(desc > .02 ? .03 : 0), -a*.35*Math.cos(p)); u.uC.value = .35-a*1.1*Math.cos(p);
     this.que = k(this.que, .16+.55*Math.min(1, Math.abs(v.rl)*.7)+.35*monte+.5*v.gene+(a > .1 ? .1 : 0), 2.5); this.tq = k(this.tq, -.10+.35*v.tangage, 3); this.rq = k(this.rq, v.rl*.22, 2.5); this.te = k(this.te, Math.max(-.5, Math.min(.5, v.rl*.42)), 3); u.uB.value.set(this.que*(1-.8*this.pli), this.tq, this.rq, this.te);
-    const o = this.o, b = sobre ? 0 : -.045*a*Math.sin(p-.4); o.position.set(v.p[0]*M, (v.p[1]+b)*M, v.p[2]*M); o.rotation.set(-v.tangage*.85-.05, v.lacet, v.roulis*(sobre ? .45 : 1)); o.updateMatrixWorld(true);
+    const o = this.o, b = this.bond = sobre ? 0 : -.045*a*Math.sin(p-.4); o.position.set(v.p[0]*M, (v.p[1]+b)*M, v.p[2]*M); o.rotation.set(-v.tangage*.85-.05, v.lacet, v.roulis*(sobre ? .45 : 1)); o.updateMatrixWorld(true);
   }
   libere() { this.o.removeFromParent(); this.o.geometry.dispose(); this.mat.dispose(); }
 }

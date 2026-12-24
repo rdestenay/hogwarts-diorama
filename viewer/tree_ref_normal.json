@@ -1,1 +1,1 @@
-{"version": 1, "variante": "normal", "n": 32705, "nAj": 3109, "nA": 8637, "nF": 22515, "jeune": null, "octets": 1857017, "note": "frozen layout of the trees (page of 23/12/2026) ; only the areas of zones_libres.json are adjusted, see arbres.js reference()", "r149": true}
+{"version": 1, "variante": "normal", "n": 32705, "nAj": 3109, "nA": 8637, "nF": 22515, "jeune": null, "octets": 1857017, "note": "frozen layout of the trees (page of 23/12/2026) ; only the areas of zones_libres.json are adjusted, see arbres.js reference()", "r149": true, "bosquets": true}

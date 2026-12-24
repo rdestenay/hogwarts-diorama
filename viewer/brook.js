@@ -1,0 +1,40 @@
+// Brook of the Forbidden Forest (24/12) : the makers built a stream in their living forest, the books have brooks. Laid on the distant ground really drawn, along the natural valley (outils/ruisseau.py).
+// The ground grid is too coarse to be dug : mossy banks rise on both sides and dive back under the grass, so the water lies in a bed. Faceted stones as around the hut, bracken as in the forest shots. One mesh, one draw call.
+import { THREE, equipe } from './common.js';
+export async function ruisseau(g1, A1, g2, A2, K2) {
+  let L; try { const r = await fetch('./brook.json', { cache: 'no-cache' }); if (!r.ok) return null; L = await r.json(); } catch { return null; }
+  // height of the triangles drawn (one vertex out of K)
+  const lu = (g, A, K) => { const [nz, nx] = g.n, h = (i, j) => A[Math.min(nz-1, i)*nx+Math.min(nx-1, j)]; return (x, z) => { const u = ((x-g.X0)/g.PAS-.5)/K, v = ((z-g.Z0)/g.PAS-.5)/K; if (u < 0 || v < 0 || u*K > nx-2 || v*K > nz-2) return -9; const a = Math.floor(u), b = Math.floor(v), e = u-a, f = v-b, j = a*K, i = b*K, p = h(i, j), q = h(i, j+K), r = h(i+K, j), s = h(i+K, j+K); return e > f ? p+(q-p)*e+(s-q)*f : p+(r-p)*f+(s-r)*e; }; };
+  const h1 = lu(g1, A1, 1), h2 = lu(g2, A2, K2), y = (x, z) => { const a = h1(x, z), c = h2(x, z), re = Math.min(g1.X0+g1.n[1]*g1.PAS-x, g1.Z0+g1.n[0]*g1.PAS-z); return a < -8 ? c : re < .10 ? Math.max(a, c) : a; /* seam of the two grids */ };
+  const M = 293, P = [], N = [], C = [], n = L.length; let sd = 77; const al = () => (sd = sd*16807%2147483647)/2147483647, en = (a, b) => a+(b-a)*al();
+  // aR : across (-1..1 on the water), metres along, kind (0 water, 1 bank, 2 stone, 3 bracken), tone
+  const tri = (a, b, c, ra, rb, rc, haut) => { const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2], vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2]; let q = [uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx]; const l = Math.hypot(...q); if (l < 1e-14) return; q = q.map(v => v/l); if (haut && q[1] < 0) { q = q.map(v => -v); [b, c, rb, rc] = [c, b, rc, rb]; } P.push(...a, ...b, ...c); N.push(...q, ...q, ...q); C.push(...ra, ...rb, ...rc); };
+  const quad = (a, b, c, d, r) => { tri(a, b, c, r[0], r[1], r[2], true); tri(b, d, c, r[1], r[3], r[2], true); };
+  // axis, directions, water level smoothed along the way
+  const D = L.map(([x, z, w], k) => { const a = L[Math.max(0, k-1)], b = L[Math.min(n-1, k+1)], dx = b[0]-a[0], dz = b[1]-a[1], l = Math.hypot(dx, dz) || 1, nx = -dz/l, nz = dx/l; return { x, z, w, nx, nz, e: Math.min(1, w*M/1.1), y: Math.max(y(x, z), y(x+nx*w, z+nz*w), y(x-nx*w, z-nz*w)) }; });
+  const niv = D.map((d, k) => { let m = -9, s = 0, c = 0; for (let j = Math.max(0, k-1); j <= Math.min(n-1, k+1); j++) { s += D[j].y; c++; } m = Math.max(d.y, s/c); return m+.14/M; });
+  const S = D.map((d, k) => { const c = [[-1, 0], [1, 0]].map(([s]) => { const w = d.w*(1+.16*(al()-.5)), cr = w+en(.5, 1.3)/M*d.e, ex = cr+en(1.6, 3.4)/M*d.e, pt = (r, h) => [d.x+s*d.nx*r, h, d.z+s*d.nz*r], ye = y(d.x+s*d.nx*ex, d.z+s*d.nz*ex); return { eau: pt(w, niv[k]), crete: pt(cr, Math.max(niv[k], y(d.x+s*d.nx*cr, d.z+s*d.nz*cr))+en(.22, .62)/M*d.e), bord: pt(ex, ye-.25/M), t: al() }; }); return { g: c[0], d: c[1], m: [d.x, niv[k], d.z] }; });
+  for (let k = 0; k < n-1; k++) { const a = S[k], b = S[k+1], s0 = k*5, s1 = s0+5, r = (u, s) => [u, s, 0, 0];
+    quad(a.g.eau, a.m, b.g.eau, b.m, [r(-1, s0), r(0, s0), r(-1, s1), r(0, s1)]); quad(a.m, a.d.eau, b.m, b.d.eau, [r(0, s0), r(1, s0), r(0, s1), r(1, s1)]);
+    for (const c of ['g', 'd']) { const p = a[c], q = b[c], t = p.t, o = v => [v, s0, 1, t]; quad(p.eau, p.crete, q.eau, q.crete, [o(0), o(.35), o(0), o(.35)]); quad(p.crete, p.bord, q.crete, q.bord, [o(.35), o(1), o(.35), o(1)]); } }
+  // stones, in loose groups on the edge of the water, a few in the stream
+  const G = new THREE.IcosahedronGeometry(1, 0).getAttribute('position'); const pierre = (x, z, h, r) => { const a = en(0, 6.28), ca = Math.cos(a), sa = Math.sin(a), sx = r*en(.8, 1.35), sy = r*en(.45, .75), sz = r*en(.7, 1), t = al(), J = new Map(), V = []; for (let i = 0; i < G.count; i++) { const v = [G.getX(i), G.getY(i), G.getZ(i)], c = v.map(e => e.toFixed(2)).join(); const j = J.get(c) ?? J.set(c, en(.78, 1.18)).get(c), px = v[0]*sx*j, py = Math.min(v[1], .72)*sy*j, pz = v[2]*sz*j; V.push([x+px*ca-pz*sa, h+py, z+px*sa+pz*ca]); } for (let i = 0; i < V.length; i += 3) tri(V[i], V[i+1], V[i+2], [0, 0, 2, t], [0, 0, 2, t], [0, 0, 2, t]); };
+  // bracken : arched fronds, two folded facets each
+  const fougere = (x, z, h, r) => { const m = 6+(al()*3 | 0), a0 = en(0, 6.28), t = al(); for (let i = 0; i < m; i++) { const a = a0+i/m*6.283+en(-.25, .25), c = Math.cos(a), s = Math.sin(a), l = r*en(.75, 1.15), w = l*.20, p = (d, e, u) => [x+c*d-s*e, h+u, z+s*d+c*e], o = p(0, 0, 0), b = p(l*.55, 0, l*.58), f = p(l*1.05, 0, l*.30), g = p(l*.55, w, l*.46), q = p(l*.55, -w, l*.46), R = [0, 0, 3, t]; tri(o, g, b, R, R, R, true); tri(o, b, q, R, R, R, true); tri(b, g, f, R, R, R, true); tri(b, f, q, R, R, R, true); } };
+  for (let k = 3; k < n-3; k++) { const d = D[k], dense = .5+.5*Math.sin(k*.55)*Math.cos(k*.19+1); if (d.e < .9) continue; for (const s of [-1, 1]) { const lieu = (r, t) => [d.x+s*d.nx*r+(D[k+1].x-d.x)*t, d.z+s*d.nz*r+(D[k+1].z-d.z)*t], q = S[k][s < 0 ? 'g' : 'd'];
+      if (al() < .25+.55*dense) { const m = 1+(al() < .5*dense)+(al() < .3*dense); for (let i = 0; i < m; i++) { const [x, z] = lieu(d.w+en(-.35, .5)/M, en(0, 1)); pierre(x, z, niv[k]+.05/M, en(.50, 1.30)*(i ? .7 : 1)/M); } }
+      if (al() < .62-.40*dense) { const [x, z] = lieu(d.w+en(1., 2.6)/M, en(0, 1)); fougere(x, z, Math.max(y(x, z), q.crete[1]-.25/M), en(1.4, 2.2)/M); } }
+    if (al() < .13) pierre(d.x+d.nx*d.w*en(-.5, .5), d.z+d.nz*d.w*en(-.5, .5), niv[k]-.02/M, en(.5, .95)/M); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(C, 4)); g.computeBoundingSphere();
+  const m = equipe(new THREE.MeshStandardMaterial({ roughness: .92, metalness: 0, side: THREE.DoubleSide, name: 'ruisseau' }), 'te_ruisseau2', { vPars: 'attribute vec4 aR;varying vec4 vR;varying vec3 vNo;', vCorps: 'vR=aR;vNo=normal;', fPars: 'varying vec4 vR;varying vec3 vNo;',
+    couleur: `float gl=smoothstep(.2,.8,uNeige),loinR=smoothstep(.35,1.4,length(relM));vec3 cR;vec3 qR=pM*293.;
+ if(vR.z<.5){float u=abs(vR.x),t=uTemps*(1.-gl);          // slow water : long pale streaks drifting downstream, darker in the middle, pale lip at the stones
+  float a=bruit(vec3(vR.x*2.6+3.,vR.y*.34-t*.55,t*.05)),b=bruit(vec3(vR.x*5.+9.,vR.y*.85-t*1.0,4.+t*.07));float s=smoothstep(.60,.70,a*.6+b*.4)*(1.-loinR);
+  cR=mix(vec3(.014,.034,.034),vec3(.030,.058,.050),smoothstep(.35,1.,u));cR=mix(cR,vec3(.105,.155,.150),s*.55);cR=mix(cR,vec3(.150,.190,.180),smoothstep(.86,.97,u+(b-.5)*.22)*.5*(1.-loinR));
+  cR=mix(cR,mix(vec3(.46,.55,.61),vec3(.60,.67,.72),smoothstep(.4,.7,a)),gl);}
+ else if(vR.z<1.5){float n1=bruit(vec3(qR.xz*.16,2.));vec3 mo=mix(vec3(.040,.062,.022),vec3(.066,.086,.028),smoothstep(.35,.65,n1+(vR.w-.5)*.3)),te=mix(vec3(.040,.034,.024),vec3(.056,.046,.030),vR.w);cR=mix(te,mo,smoothstep(.12,.32,vR.x));cR=mix(cR,mix(vec3(.050,.066,.029),vec3(.084,.074,.034),smoothstep(.36,.62,n1)),smoothstep(.45,1.,vR.x)*.8);cR*=mix(vec3(.74),vec3(.78,.67,.62),uSaison.z)*mix(1.,.84,smoothstep(.55,.95,vNo.y));cR=mix(cR,vec3(.78,.82,.88),gl*smoothstep(.06,.30,vR.x));}
+ else if(vR.z<2.5){cR=mix(vec3(.105,.108,.112),vec3(.175,.172,.165),vR.w);cR=mix(cR,vec3(.060,.082,.030),smoothstep(.72,.9,vNo.y)*step(.45,fract(vR.w*7.3))*.8);cR=mix(cR,vec3(.80,.84,.90),gl*smoothstep(.45,.62,vNo.y));}
+ else{cR=mix(vec3(.046,.088,.026),vec3(.080,.118,.034),vR.w);cR=mix(cR,mix(vec3(.150,.084,.030),vec3(.120,.104,.034),step(.55,vR.w)),uSaison.z*.85);cR=mix(cR,mix(vec3(.105,.070,.040),vec3(.78,.82,.88),step(.5,vNo.y)),gl);}
+ diffuseColor.rgb=cR;` });
+  const o = new THREE.Mesh(g, m); o.name = 'ruisseau'; o.receiveShadow = true; window.__dev?.journal?.(`ruisseau : ${P.length/9} triangles`); return o;
+}

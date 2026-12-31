@@ -11,7 +11,7 @@
 //   if bouge is true, redraw. an.cadence gives the desired frames per second (0 = nothing to draw).
 //   an.joue('lion'): by hand. an.qualite(n). an.dispose(). an.etat(): what is happening, for debugging.
 //   ombres: called at the start and end of a movement (the still shadow leaves the global map, a live shadow replaces it on the ground). Without R or ombres, no live shadow.
-import { GIVRE, CREUX } from './animals/frost.js';
+import { GIVRE, GIVRE_TOPIAIRE, CREUX } from './animals/frost.js';
 import { THREE, U, M, equipe, BRUIT, CIEL, va, liss } from './common.js';
 const NMAX = 64, SLOTS = 2, V3 = THREE.Vector3, Q4 = THREE.Quaternion, NOMS = ['lion', 'aigle', 'blaireau', 'serpent'], al = (a, b) => a+Math.random()*(b-a);
 const REGLE = { attente: 6, premier: [25, 45], pause: [120, 180], loin: 130, pres: 45, net: 42, fige: 60 };          // seconds; meters for a 42° field of view: small path allowed closer than "pres", whole rest loop at "net", frozen at "fige"
@@ -23,19 +23,20 @@ vec3 tourneQ(vec3 v){return v+2.*cross(qA.xyz,cross(qA.xyz,v)+qA.w*v);}
 vec3 anime(vec3 p,vec3 n){vec3 x=p-uO+n*uSouffle;if(uFremis>0.){vec3 q=p*293.;float b=aL.a>.25&&aL.a<.75?1.:.16;x+=b*uFremis*${(.022*M).toFixed(8)}*vec3(sin(uTA*19.+q.x*9.+q.y*5.),sin(uTA*23.+q.z*8.+q.x*4.),sin(uTA*17.+q.y*9.+q.z*6.));}
  return tourneQ(x)+2.*(qA.w*qB.xyz-qB.w*qA.xyz+cross(qA.xyz,qB.xyz))+uO;}`;
 // same material as the castle hedges (chateau.js, sorte 5); noise and snow follow the rest pose, so that nothing swims during the motion
-const COUL = fin => `vec3 q=vPr*293.,Nv=normalize(cross(dFdx(relM),dFdy(relM))),Ng=normalize(cross(dFdx(vPr),dFdy(vPr)));if(dot(Nv,relM)>0.)Nv=-Nv;if(dot(Ng,vNr)<0.)Ng=-Ng;rugosite=.95;vec3 tf=textureLod(tA,vUv2,12.).rgb;diffuseColor.rgb=vCf*tf*1.3*uClair;          // vCf : une seule couleur par facette, sans dégradé
+const COUL = fin => `vec3 q=vPr*293.,Nv=normalize(cross(dFdx(relM),dFdy(relM))),Ng=normalize(cross(dFdx(vPr),dFdy(vPr)));if(dot(Nv,relM)>0.)Nv=-Nv;if(dot(Ng,vNr)<0.)Ng=-Ng;rugosite=.95;vec3 tf=textureLod(tA,vUv2,12.).rgb;diffuseColor.rgb=vCf*tf*1.3*uClair*vec3(1.95,1.5,1.9);          // same green as the clipped bushes of the new court
+           // vCf : une seule couleur par facette, sans dégradé
  {vec3 kn=floor(Ng*24.+.5);diffuseColor.rgb*=(.80+.36*clamp(Ng.y*.6+.4,0.,1.))*(.92+.16*fract(sin(dot(kn,vec3(12.9,78.2,37.7)))*4e3));}          // un ton par facette, plus clair vers le ciel, comme les buissons ronds (zones/cloitre.py)
  diffuseColor.rgb*=uSaison.x*vec3(1.05,1.12,.90)+uSaison.y*vec3(1.)+uSaison.z*vec3(1.,.97,.90)+uSaison.w*vec3(.85,.85,.80);
- diffuseColor.rgb=givreP(diffuseColor.rgb,q,Ng,.72,6.,1.,rugosite);`;
+ diffuseColor.rgb=givreT(diffuseColor.rgb,q,Ng,1.,rugosite);`;
 const NORM = 'normal=normalize((viewMatrix*vec4(Nv,0.)).xyz);';
-const EMI = '{vec3 e=diffuseColor.rgb*vLu.rgb*6.2*uNuit;totalEmissiveRadiance+=e/(1.+1.4*max(e.r,max(e.g,e.b)))+diffuseColor.rgb*uYeux*vec3(.045,.055,.080);}if(uYeux>0.)totalEmissiveRadiance+=uYeux*step(.8,vLu.a)*vec3(1.5,1.05,.42);metalnessFactor=0.;';
+const EMI = '{vec3 e=chaud(diffuseColor.rgb/vec3(1.95,1.5,1.9))*vLu.rgb*4.2*uNuit;diffuseColor.rgb*=mix(1.,.62,uNuit);totalEmissiveRadiance+=e/(1.+1.4*max(e.r,max(e.g,e.b)))+diffuseColor.rgb*uYeux*vec3(.045,.055,.080);}if(uYeux>0.)totalEmissiveRadiance+=uYeux*step(.8,vLu.a)*vec3(1.5,1.05,.42);metalnessFactor=0.;';
 const f = v => ({ value: v }), lis01 = x => x*x*(3-2*x);
 // facets (diorama) : the simplified body, beak, feathers and claws are kept ; the small leaves (marked tip ~.5 in aL.a) are removed
 const facettes = (F, L) => { const o = []; for (let i = 0; i < F.length; i += 3) { let f = 0; for (let k = 0; k < 3; k++) { const a = L[F[i+k]*4+3]; if (a > 60 && a < 195) f = 1; } if (!f) o.push(F[i], F[i+1], F[i+2]); } return new Uint16Array(o); };
 export class Animaux {
   constructor(scene, o = {}) {
     this.scene = scene; this.R = o.R || null; this.ombres = o.ombres || null; this.racine = new THREE.Group(); this.racine.name = 'animaux'; this.racine.userData.an = this; this.racine.matrixAutoUpdate = false; this.q = o.qualite ?? 1; this.b = {}; this.jeu = []; this.calme = o.calme ?? matchMedia('(prefers-reduced-motion: reduce)').matches; this.alea = o.auto !== false;
-    this.regard = 0; this.suite = al(...REGLE.premier); this.tours = 0; this.dernier = ''; this.pa = new V3(); this.da = new V3(); this.prem = true; this.tA = 0; this.mort = false; this.idle = 0; this._q2 = new Float64Array(NMAX*4); this._p2 = new Float64Array(NMAX*3); this.tex = []; this.feuilleFin = 0; this.ms = 0; scene.add(this.racine); this.pret = this.charge(o.base || new URL('./animals/', import.meta.url).href, o.textures || new URL('../textures/', import.meta.url).href);
+    this.regard = 0; this.suite = al(...REGLE.premier); this.tours = 0; this.dernier = ''; this.pa = new V3(); this.da = new V3(); this.prem = true; this.tA = 0; this.mort = false; this.idle = 0; this._q2 = new Float64Array(NMAX*4); this._p2 = new Float64Array(NMAX*3); this.tex = []; this.feuilleFin = 0; this.ms = 0; scene.add(this.racine); this.pret = this.charge(o.base || new URL('./animals/', import.meta.url).href, o.textures || new URL('./textures/', import.meta.url).href);
   }
   async charge(base, tx) {
     const lit = async (n, t) => { const r = await fetch(base+n, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${n} : ${r.status}`); return r[t](); }, ch = new THREE.TextureLoader(), im = (n, s) => ch.loadAsync(tx+n).then(t => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = s ? THREE.SRGBColorSpace : THREE.NoColorSpace; this.tex.push(t); return t; });
@@ -47,11 +48,11 @@ export class Animaux {
       for (let i = 0; i < NMAX; i++) b.u.uOs.value[8*i+3] = 1; const de = new Array(d.os).fill(0); for (let i = 0; i < d.os; i++) { const p = d.pere[i]; de[i] = (i === d.cou || p >= 0 && de[p] & 1 ? 1 : 0) | (i === d.tete || p >= 0 && de[p] & 2 ? 2 : 0); } b.desc = de;
       b.m = new THREE.Mesh(g, this.matiere(b)); b.m.name = `${nom} vivant`; b.m.matrixAutoUpdate = false; b.m.castShadow = b.m.receiveShadow = true; this.racine.add(b.m); this.guette(b);
     }
-    this.centre = new V3(S.x0+S.pas*S.nx/2, S.y0, S.z0+S.pas*S.nz/2); this.centre.set(.2405, S.y0+1.2*M, -.425); this.ombreSol(); this.chute(); this.scene.updateMatrixWorld(); this.ombres?.(); return this;
+    this.centre = new V3(S.x0+S.pas*S.nx/2, S.y0, S.z0+S.pas*S.nz/2); this.centre.set(.2165, S.y0+1.2*M, -.411); this.ombreSol(); this.chute(); this.scene.updateMatrixWorld(); this.ombres?.(); return this;
   }
   matiere(b) {
     const fin = this.q > 0; return equipe(new THREE.MeshStandardMaterial({ name: 'animal', side: THREE.DoubleSide, vertexColors: true }), 'animal_' + fin, { uniforms: b.u, vPars: PEAU+'flat varying vec3 vCf;attribute vec2 aUv;varying vec4 vLu;varying vec3 vNm,vNr,vPr;varying vec2 vUv2;', vNormale: 'vNr=normal;if(uVie>0.){melange();objectNormal=tourneQ(normal);}', vCorps: 'vCf=color.rgb;vLu=aL;vNm=objectNormal;vPr=position;vUv2=aUv;if(uVie>0.)transformed=anime(position,normal);',
-      fPars: 'flat varying vec3 vCf;uniform sampler2D tA,tN;uniform float uYeux,uClair;varying vec4 vLu;varying vec3 vNm,vNr,vPr;varying vec2 vUv2;' + GIVRE, couleur: COUL(fin), normale: fin ? NORM : 'normal=normalize((viewMatrix*vec4(Nv,0.)).xyz);', emission: EMI });
+      fPars: 'flat varying vec3 vCf;uniform sampler2D tA,tN;uniform float uYeux,uClair;varying vec4 vLu;varying vec3 vNm,vNr,vPr;varying vec2 vUv2;' + GIVRE + GIVRE_TOPIAIRE, couleur: COUL(fin), normale: fin ? NORM : 'normal=normalize((viewMatrix*vec4(Nv,0.)).xyz);', emission: EMI });
   }
   // live shadow: silhouette seen from the sun in a small image, then laid on the courtyard relief, only where the ground is lit
   ombreSol() {

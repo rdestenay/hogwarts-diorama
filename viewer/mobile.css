@@ -13,11 +13,11 @@ html.mob #modes button{display:flex;flex-direction:column;align-items:center;jus
 html.mob #modes button::before{display:none}html.mob #modes svg{display:block;width:21px;height:21px;flex:none}
 /* sheet : scenes in one row that slides, places in two columns */
 html.mob #corps{overflow:visible;padding:0}
-html.mob #vigB{top:4px;right:4px;width:40px;height:40px;padding:10px;background:none}
+html.mob #vigB{width:44px;height:44px;padding:11px;margin:0 6px 2px auto}html.mob #sous.plie #vigB{margin-bottom:0}
 html.mob #camListe:not([hidden]){display:grid;grid-template:auto/none;grid-auto-flow:column;grid-auto-columns:138px;justify-content:start;gap:6px;padding:50px 8px 8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 html.mob #camListe::-webkit-scrollbar,html.mob #camListe .onglets::-webkit-scrollbar{display:none}
 html.mob #camListe .vig{grid-row:1}html.mob #camListe button.vig{width:138px}html.mob #camListe button.vig img{opacity:1}
-html.mob #camListe .onglets{position:absolute;left:4px;right:48px;top:2px;margin:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+html.mob #camListe .onglets{position:absolute;left:4px;right:4px;top:2px;margin:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
 html.mob #camListe .onglets button{flex:1 0 auto;min-height:44px;padding:0 11px;font-size:12px;letter-spacing:.02em}
 html.mob #poi:not([hidden]){padding:8px 44px 8px 8px;gap:4px}html.mob #poi button{min-height:44px;padding:4px 6px 4px 28px;font-size:12px;letter-spacing:.02em;white-space:normal;line-height:1.15}html.mob #poi button::before{left:11px}
 html.mob #opac{padding:0 16px 6px;font-size:15px;min-height:44px}html.mob #sous.plie #opac{padding:0 16px}html.mob #opac input{height:44px}

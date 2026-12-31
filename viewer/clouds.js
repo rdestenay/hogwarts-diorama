@@ -23,8 +23,9 @@ function forme(graine, large) {
 }
 // [azimuth (°, same convention as the sun), base height (°), distance, half-width, shape, rank (appears when the coverage exceeds it)]
 // opening view (camera at -55°, looking toward 125°, title at top right around 92-103°): a large one on the left, a small one in the middle, a low one on the right under the title
-const PLACE = [[150, 2.5, 17, 1.8, 0, 0], [136, 5.2, 20, .75, 1, .05], [104, 2.7, 16, 1.3, 2, .02], [170, -.3, 19, 1.2, 3, .28],
-  [20, 6, 15, 2.2, 1, .08], [62, 9, 14, 1.8, 4, .12], [205, 5, 16, 2.4, 2, .10], [252, 8, 15, 2.0, 0, .18], [300, 5, 17, 2.6, 3, .14], [338, 10, 14, 1.7, 5, .22],
+// bases kept 2 degrees over the crests seen from the castle : lower down, a cloud half behind a ridge read as a white dome (review of 30/12)
+const PLACE = [[150, 12.5, 17, 1.8, 0, 0], [136, 14.5, 20, .75, 1, .05], [104, 17.5, 16, 1.3, 2, .02], [170, 7, 19, 1.2, 3, .28],
+  [20, 12.5, 15, 2.2, 1, .08], [62, 15, 14, 1.8, 4, .12], [205, 9.5, 16, 2.4, 2, .10], [252, 14.5, 15, 2.0, 0, .18], [300, 12.5, 17, 2.6, 3, .14], [338, 15, 14, 1.7, 5, .22],
   [166, 9.5, 16, 1.5, 2, .04], [176, 7.5, 19, .8, 1, .10],          // left part of the sky of cameras 1, 8 and 9
   [85, 26, 11, 1.6, 4, .30], [230, 32, 10, 1.5, 5, .34], [10, 38, 9, 1.4, 1, .40], [165, 30, 10, 1.6, 2, .45],
   [118, 8.5, 18, 1.8, 5, .55], [190, 12, 15, 2.2, 0, .5], [40, 16, 13, 2.0, 3, .58], [280, 18, 13, 2.1, 4, .62], [140, 14, 16, 2.0, 1, .7], [320, 22, 11, 1.8, 2, .75], [95, 12, 17, 1.9, 0, .82], [255, 28, 10, 1.7, 3, .9]];

@@ -1,30 +1,42 @@
-// List of cameras, entirely drawn from the files: no number is written here. A missing file is ignored.
+// Film cameras of the new castle : cameras_ensemble.json, written by the build from ensemble.json. cx, cy : optical axis in the picture.
+import { CATEGORIES } from './texts.js';
 const lis = u => fetch(u, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
-import { GROUPES, GROUPE_AUTRE, camera, CATEGORIES } from './texts.js';
-export async function camerasDonnees(poses) {
-  const [m, t, eau, cor, tea, amb, sc] = await Promise.all(['/profondeur_mono/model.json', '/terrain_3d/cameras_terrain.json', './cameras_water.json', '../cameras_corrected.json', '/quidditch_3d/cameras_teaser.json', './cameras_ambience.json', './scene_cameras.json'].map(lis)), C = {};
-  const ajoute = (d, rang, neuves = true) => { for (const c in d ?? {}) if (C[c] || neuves) C[c] = { rang, ...C[c], ...d[c] }; };
-  ajoute(m?.cams, 0); if (poses === 'terrain') ajoute(t?.cams, 0, false); if (poses !== 'modele') ajoute(eau, 0, false);          // water: poses the model places under the lake, readjusted just above
-  ajoute(cor, 1); ajoute(tea, 2); ajoute(sc, 3); for (const c in C) { const k = C[c]; if (!k.R || !k.C || !k.f || !k.W || !k.image) { delete C[c]; continue; } k.ambiance = amb?.[c] ?? k.ambiance; k.label = camera(c); k.groupe = GROUPES[k.image.split('/').find(x => x !== '..')] ?? GROUPE_AUTRE; }
-  return C;
-}
-// Thumbnail grid, one tab per category (CATEGORIES); the name stays as tooltip and for screen readers. Thumbnails are film stills (black bars removed), loaded only when shown.
-// They stay direct children of the host (app.js marks the current one with .on): when a shot of the other tab becomes current, that tab opens.
+const NUIT = ['nf', 'nl', 'c1', '0m49', '0m49d', 'nl0', 'ruine0', 'ruine1'], NEIGE = ['neige', 'neigeh', 'neige0', '2m17'];
+// light of the film (hour, season, weather, share of early autumn, trees still green) : same values as the current viewer for the same shot ; a shot it does not have keeps the visitor's light
+const NUITF = [22, 1, 'Lake'], HAUT = [13, 3, 'Haze'], BAL = [15.5, 2, 'Overcast', .2], AIR = [17.8, 2, 'Clear', .6, [.95, 1.55], [-82, 21, 3.5]] /* exposure : sunlit walls of the film are half as bright again as ours, the shade is the same ; sun read on the film : the shadow of the front turrets on the roof of the Great Hall (224 points of the roof, 92 % right) ; walls and towers lit in the film stay lit ; last value : pale veil of the slate in this shot, 2.7 times brighter in the sun than in the shade as in the film */, SOIR = [21.6, 2, 'Fog'];
+// Night shots of episode 2 : sky (zenith, horizon), light of the sky from above and from below, moon, stars, measured on the film pictures at the same places as on the copy (31/12). Teal and luminous sky behind dark shapes ; lamps and lit windows are not concerned
+const CIELN = {          // vers, lueur : azimuth and height of the glow behind the castle (under the horizon), its colour ; arbres : share of the sky light on the trees, nearly black in the film
+  ruine: { zenith: [.0004, .036, .080], horizon: [.0010, .060, .105], lueur: [.001, .285, .470], vers: [138, -4], haut: [.045, .275, .330], bas: [.016, .070, .080], lune: [.040, .230, .270], arbres: .35, eau: 1, etoiles: 0 },
+  eveil: { zenith: [.0004, .036, .080], horizon: [.0010, .060, .105], lueur: [.001, .285, .470], vers: [138, -4], haut: [.085, .190, .220], bas: [.016, .050, .056], lune: [.050, .140, .160], arbres: .45, eau: 1, etoiles: 0 },          // the castle appears : same sky, a calmer light on the stone, the lamps stay the stronger
+  feux: { zenith: [.002, .017, .042], horizon: [.003, .034, .062], lueur: [.005, .200, .300], vers: [134, -4], haut: [.055, .135, .155], bas: [.016, .040, .045], lune: [.045, .100, .115], arbres: .40, eau: 1, etoiles: 0 },
+  lac: { zenith: [.0004, .052, .086], horizon: [.0008, .056, .090], lueur: [.001, .300, .400], vers: [122, -4], haut: [.085, .230, .255], bas: [.016, .065, .070], lune: [.035, .190, .210], arbres: .55, eau: 2.9, etoiles: 0 },
+  soir: { zenith: [.0004, .030, .050], horizon: [.0008, .036, .060], lueur: [.001, .165, .215], vers: [122, -4], haut: [.060, .140, .155], bas: [.014, .042, .046], lune: [.030, .110, .125], arbres: .50, eau: 2, etoiles: 0 },
+  barques: { zenith: [.0004, .010, .021], horizon: [.001, .022, .036], lueur: [.001, .165, .290], vers: [130, -3], haut: [.065, .100, .110], bas: [.018, .034, .038], lune: [.045, .080, .090], arbres: .55, eau: 2.6, etoiles: 0 } };          // the boats : the darkest sky of the five, stone and rock stay neutral
+const nuitF = n => [...NUITF, 0, 1, null, CIELN[n]];
+const AMB = { nf: nuitF('feux'), nl: nuitF('soir'), nl0: nuitF('lac'), c1: nuitF('barques'), ruine0: nuitF('ruine'), ruine1: nuitF('eveil'), neige: HAUT, neigeh: HAUT, neige0: HAUT, '0m49': SOIR, '0m49d': SOIR, balai: BAL, balai0: BAL, balai1b: BAL, balai1c: BAL, balai2: BAL, jardin: [12.5, 2, 'Overcast', .2], aer: AIR, aer2: AIR, '2m43': [15, 2, 'Overcast'], plonge: [15, 2, 'Overcast'], promo57: [16, 2, 'Overcast'], '2m17': [12, 3, 'Overcast'], '2m02': [15, 2, 'Dore'] /* pale sky, orange tree in front of the glasshouse */, '2m44': [16.6, 2, 'Dore'], '2m44f': [16.6, 2, 'Dore'] /* golden late sun on the side of the pitch */, '0m32': [12.5, 2, 'Overcast'], '0m32f': [12.5, 2, 'Overcast'] /* autumn : the creeper of the curved wing is red, the ivy stays green */ };
+// exposure of the shot, measured on the film against the copy (median of the same lawn or wall) : one value, or [shade, sun], or [shade, sun, share kept inside the gallery]. The light itself stays the common one
+const GAIN = { s7: 1.25, cour_neige: 1.4, cour_messi: [1.6, 1.25], cour_arbre: [4.2, 2.2, .09], vol_pelouse: 1.5, vol_drago: 1.5, s20: 1.6 };
+AMB['1m24'] = [16.1, 2, 'Dore', 0, [.92, 1.75], [-126, 16, 1, 1]];          // autumn, golden afternoon, low sun beyond the left edge of the picture, glints on the water (last value) ; the shot had no light of its own and took the visitor's season
+AMB['0m08'] = [17.6, 1, 'Dore', 0, [1.12, 1.32], [40, 24]];          // full summer, green trees, pale milky sky (user, 31/12) ; the shot had no light of its own and took the visitor's season
+AMB.carte = [18.6, 2, 'Clear', 0, 1.35];          // illustrated postcard : autumn, late sun, whatever the visitor's season
+const BANDES = new Set();
+export async function camerasDonnees() { const C = await lis('./castle_cameras.json') ?? {}; for (const c in C) { if (Math.abs(C[c].H/C[c].W-.5625) < .001) { C[c].bandes = 1; BANDES.add(C[c].film); }          /* 16:9 still that keeps the black bars of the film */
+    if (AMB[c]) C[c].ambiance = AMB[c]; if (c === 'ruine0') C[c].monde = 1; C[c].saisonFilm = NEIGE.includes(c) ? 'hiver' : NUIT.includes(c) ? 'nuit' : 'jour'; } 
+  const S = await lis('./scene_cameras.json') ?? {}; for (const c in S) if (!S[c].attente) { C[c] = S[c]; if (GAIN[c] && S[c].ambiance) { const a = S[c].ambiance; S[c].ambiance = [a[0], a[1], a[2], a[3] ?? 0, GAIN[c]]; } } return C; }          // promo scenes of the current viewer solved on the new castle : own file, the build does not rewrite it, light and season inside ; « attente » = kept out, reason written there
+// Thumbnail grid, one tab per category (CATEGORIES of textes.js) ; they stay direct children of the host (app.js marks the current one with .on)
 export function listeCameras(C, hote, choisit) {
-  const cle = 'scenesTab', cats = CATEGORIES.map(([t, l]) => [t, l.filter(c => C[c])]).filter(x => x[1].length), barre = document.createElement('div'); listeCameras.obs?.disconnect(); hote.replaceChildren(barre); barre.className = 'onglets'; barre.setAttribute('role', 'tablist');
+  const cle = 'scenesTab2', cats = CATEGORIES.map(([t, l]) => [t, l.filter(c => C[c[0]])]).filter(x => x[1].length), barre = document.createElement('div'); listeCameras.obs?.disconnect(); hote.replaceChildren(barre); barre.className = 'onglets'; barre.setAttribute('role', 'tablist');
   const ouvre = (n, garde) => { [...barre.children].forEach((b, i) => { b.classList.toggle('on', i === n); b.setAttribute('aria-selected', i === n); b.tabIndex = i === n ? 0 : -1; }); for (const v of hote.querySelectorAll('.vig')) v.hidden = +v.dataset.n !== n; hote.scrollLeft = 0; if (garde) try { localStorage.setItem(cle, n); } catch {} };
   cats.forEach(([titre, liste], n) => {
     const o = document.createElement('button'); o.type = 'button'; o.setAttribute('role', 'tab'); o.textContent = titre; o.onclick = () => ouvre(n, true); barre.append(o);
-    for (const c of liste) { const nom = C[c].label ?? camera(c), b = document.createElement('button'), i = new Image(224, 126); b.type = 'button'; b.className = 'vig'; b.dataset.c = c; b.dataset.n = n; b.title = nom; b.setAttribute('aria-label', nom); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.src = `thumbnails/${c}.webp`; b.append(i); b.onclick = () => choisit(c); hote.append(b); }
+    for (const [c, nom] of liste) { const b = document.createElement('button'), i = new Image(224, 126); b.type = 'button'; b.className = 'vig'; b.dataset.c = c; b.dataset.n = n; b.title = nom; b.setAttribute('aria-label', nom); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.src = C[c].vig; if (C[c].bandes) i.style.transform = 'scale(1.25)'; b.append(i); b.onclick = () => choisit(c); hote.append(b); }
   });
   barre.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const l = [...barre.children], n = (l.indexOf(document.activeElement)+d+l.length)%l.length; ouvre(n, true); l[n].focus(); };
   let n0 = 0; try { n0 = Math.min(+localStorage.getItem(cle) || 0, cats.length-1); } catch {} ouvre(n0);
   let der = null; listeCameras.obs = new MutationObserver(() => { const l = [...hote.querySelectorAll('.vig.on')], c = l[0]?.dataset.c; if (c !== der) { der = c; if (l.length && l.every(v => v.hidden)) ouvre(+l[0].dataset.n, true); }          /* a scene may stand in two tabs : the open tab stays if it holds it */ }); listeCameras.obs.observe(hote, { subtree: true, attributes: true, attributeFilter: ['class'] });
 }
-// black bars of the film (top and bottom, same height): removed from the overlay
-export const imageFilm = k => k.film ?? (k.image ? '/editeur_chateau/' + k.image : '');
-export function sansBandes(im) {
-  im.style.clipPath = ''; const h = 270, c = document.createElement('canvas'); c.width = 48; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); try { x.drawImage(im, 0, 0, 48, h); } catch { return; } const d = x.getImageData(0, 0, 48, h).data;
-  const noire = y => { let m = 0; for (let i = 0; i < 48; i++) m += Math.max(d[4*(y*48+i)], d[4*(y*48+i)+1], d[4*(y*48+i)+2]) > 14; return m <= 2; }; let a = 0, b = 0; while (a < h/3 && noire(a)) a++; while (b < h/3 && noire(h-1-b)) b++;
-  if (a > h*.03 && a < h*.25 && Math.abs(a-b) <= 3) im.style.clipPath = `inset(${((a+1)/h*100).toFixed(2)}% 0 ${((b+1)/h*100).toFixed(2)}% 0)`;
-}
+export const imageFilm = k => k.film ?? '';
+export function sansBandes(im) { im.style.clipPath = BANDES.has(im.getAttribute('src')) ? 'inset(9.7% 0)' : ''; }          // the other pictures are already cropped
+// names of the scenes in the version published before (shared links ?cam=6, keys 1 to 7) -> the same shot today, or the nearest one
+const AVANT = { 1: 'c1', 2: 'neigeh', 3: '0m49d', 4: 'balai1c', 5: 'jardin', 6: 'aer', 7: 's7', 20: 's20', 30: 's42', 31: 's42', 32: '2m17', 33: 's33', 34: 's34', 35: '2m43', 36: '2m43', 37: 'promo57', 38: '2m17', 39: '2m44', 40: 's40', 41: '2m43', 42: 's42', 43: '2m17', 44: '2m17', 45: 's42', 46: 's46', 47: 's46', 48: 's48', carte_postale: 'carte', cour_dessus: 'cour_arbre', cour_hall: 'cour_messi', cour_arche: 'cour_messi' };
+export const nomActuel = c => AVANT[c] ?? c;

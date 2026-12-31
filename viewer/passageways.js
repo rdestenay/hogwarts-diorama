@@ -22,7 +22,8 @@ function acces(p) {
   if (x > 14.2 && x < 31 && z > -11.5+Math.max(0, 18-x)*2 && z < 1.5 && !(x < 18 && z < -7)) return x < 22.5 ? 'jardin' : 'pelouse';
   return null;
 }
-export function passage(P0, P1) {
+export function passage() { return null; }          // the ways of the old Astronomy Courtyard : off, to be traced again on the new one
+function ancien(P0, P1) {
   const p = local(P0), q = local(P1), a = acces(p), b = acces(q); if (!a || !b || a === b) return null;
   const D = { [a]: 0 }, V = {}, F = new Set(Object.keys(N)); while (F.size) { let k = null; for (const n of F) if (D[n] !== undefined && (k === null || D[n] < D[k])) k = n; if (k === null || k === b) break; F.delete(k); for (const l of LIENS) if (l.includes(k)) { const n = l[0] === k ? l[1] : l[0], d = D[k]+dist(N[k], N[n]); if (D[n] === undefined || d < D[n]) { D[n] = d; V[n] = k; } } }
   if (D[b] === undefined) return null; const L = [b]; while (L[0] !== a) L.unshift(V[L[0]]);

@@ -48,6 +48,11 @@ void main(){vec3 c=dec(fx())+uH*texture2D(tH,v).rgb;c=clamp(c,0.,200.)*uE;
  // une lueur très vive vire au clair au lieu de rester d'une seule couleur ; puis étalonnage : uG = (saturation, vert vers olive, ombres bleues, lumières chaudes)
  float mx=max(c.r,max(c.g,c.b));c=mix(c,vec3(mx),.25*smoothstep(1.,7.,mx));c=f(c);float y=dot(c,vec3(.2126,.7152,.0722)),ve=max(0.,c.g-max(c.r,c.b));c+=ve*uG.y*vec3(.42,-.30,.06);c=mix(vec3(y),c,uG.x);c*=1.+uG.z*(1.-smoothstep(0.,.35,y))*vec3(-.10,-.01,.14)+uG.w*smoothstep(.25,.9,y)*vec3(.04,.008,-.06);c=clamp(c,0.,1.);
  c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));c*=1.-uA*smoothstep(.55,1.,v.y);float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;gl_FragColor=vec4(c+n/255.,1.);}` }));
+    // veil of the passage Wizard / Muggle : what is appearing (alpha below 1 in the scene target) is blurred, mostly upwards, and spreads softly around itself. Only during the passage (this.voile)
+    // Two steps : the blur at half size (veil colour, coverage), then laid over the image.
+    const pl = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', mat = (u, f) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: u, vertexShader: pl, fragmentShader: 'varying vec2 v;uniform sampler2D t;' + f });
+    this.voile = 0; this.vl = this.vd = null; this.mv = mat({ t: { value: null }, r: { value: new THREE.Vector2() } }, `uniform vec2 r;float k(float a){return a<.02?0.:clamp((1.-a)*4.,0.,1.);}void main(){vec3 s=vec3(0.);float w=0.,n=0.,g=6.283*fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));for(int i=0;i<20;i++){float f=(float(i)+.5)/20.,q=sqrt(f),a=float(i)*2.39996+g;vec4 c=texture2D(t,v+vec2(cos(a),sin(a))*q*r);float p=1.-.75*f,m=k(c.a)*p;s+=c.rgb*m;w+=m;n+=p;}gl_FragColor=vec4(s/max(w,1e-4),w/n);}`);
+    this.mc = mat({ t: { value: null }, d: { value: null }, p: { value: new THREE.Vector2() } }, `uniform sampler2D d;uniform vec2 p;void main(){vec3 o=texture2D(t,v).rgb,s=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec4 c=texture2D(d,v+(vec2(i&1,i>>1)-.5)*1.6*p);s+=c.rgb*c.a;w+=c.a;}gl_FragColor=vec4(w<.004?o:mix(o,s/w,clamp(w*.34,0.,1.)),1.);}`);
     // same final pass with the depth of field read in place (one full-screen pass less), used when the scene target has the size of the canvas
     this.qf = new FullScreenQuad(Object.assign(this.q.material.clone(), { uniforms: this.uq, defines: { FLOU: 1 } })); this.fusion = true;
   }
@@ -55,7 +60,7 @@ void main(){vec3 c=dec(fx())+uH*texture2D(tH,v).rgb;c=clamp(c,0.,200.)*uE;
   // every pass's shader compiled ahead (KHR_parallel_shader_compile when present) : the separate depth of field and the plain final pass are first used when the resolution drops while moving, the halo at nightfall
   // one program at a time, pas() between two (a displayed frame) : never a long stall of the graphics process
   async chauffe(cam, pas = async () => {}) {
-    const R = this.R, b = this.bloom, q = b._fsQuad, L = [[this.q._mesh, null, null], [this.qf._mesh, null, null], ...[this.fm, this.ex, ...b.separableBlurMaterials, b.compositeMaterial].map(m => [q._mesh, m, b.renderTargetBright])];
+    const R = this.R, b = this.bloom, q = b._fsQuad, L = [[this.q._mesh, null, null], [this.qf._mesh, null, null], ...[this.fm, this.mv, this.mc, this.ex, ...b.separableBlurMaterials, b.compositeMaterial].map(m => [q._mesh, m, b.renderTargetBright])];
     for (const [o, m, c] of L) { const r = R.getRenderTarget(), a = o.material; if (m) o.material = m; R.setRenderTarget(c); let p; try { p = R.compileAsync(o, cam); } finally { o.material = a; R.setRenderTarget(r); } await p.catch(() => {}); await pas(); }
   }
   cible(n) { let c = this.cibles.get(n); if (!c) this.cibles.set(n, c = new THREE.WebGLRenderTarget(Math.max(4, Math.round(this.w*NIVEAUX[n])), Math.max(4, Math.round(this.h*NIVEAUX[n])), { type: THREE.HalfFloatType, samples: this.msaa, depthTexture: this.dep ? Object.assign(new THREE.DepthTexture(Math.max(4, Math.round(this.w*NIVEAUX[n])), Math.max(4, Math.round(this.h*NIVEAUX[n])), THREE.FloatType), {}) : null })); return c; }
@@ -76,10 +81,17 @@ void main(){vec3 c=dec(fx())+uH*texture2D(tH,v).rgb;c=clamp(c,0.,200.)*uE;
     this.regleFlou(this.fm.uniforms, c, cam);
     const q = this.bloom._fsQuad; q.material = this.fm; R.setRenderTarget(this.fl); q.render(R); return this.fl;
   }
+  voilePasse(c) {
+    const R = this.R, W = c.width, h = c.height, w2 = W >> 1, h2 = h >> 1, q = this.bloom._fsQuad, a = R.autoClear, neuf = (o, w, k) => o && o.width === w && o.height === k ? o : (o?.dispose(), new THREE.WebGLRenderTarget(w, k, { type: THREE.HalfFloatType, depthBuffer: false }));
+    this.vl = neuf(this.vl, W, h); this.vd = neuf(this.vd, w2, h2); R.autoClear = false; this.mv.uniforms.t.value = c.texture; this.mv.uniforms.r.value.set(.013*h/W, .024); q.material = this.mv; R.setRenderTarget(this.vd); q.render(R);
+    const u = this.mc.uniforms; u.t.value = c.texture; u.d.value = this.vd.texture; u.p.value.set(1/w2, 1/h2); q.material = this.mc; R.setRenderTarget(this.vl); q.render(R); R.autoClear = a; return { texture: this.vl.texture, depthTexture: c.depthTexture, width: W, height: h };
+  }
   image(scene, cam, n) {
-    const ta = this.tempo, on = this.flou > 0, dp = on || !!ta; if (dp !== this.dep) { this.dep = dp; for (const c of this.cibles.values()) c.dispose(); this.cibles.clear(); }
-    const R = this.R, c = this.cible(n), u = this.q.material.uniforms; R.setRenderTarget(c); ta?.decale(cam, c.width, c.height); R.render(scene, cam); ta?.remet(cam); const halo = this.force > .02, ac = R.autoClear;
+    const ta = this.tempo, on = this.flou > 0, dp = on || !!ta || this.voile === 2; if (dp !== this.dep) { this.dep = dp; for (const c of this.cibles.values()) c.dispose(); this.cibles.clear(); }
+    const R = this.R, u = this.q.material.uniforms; let c = this.cible(n); R.setRenderTarget(c); ta?.decale(cam, c.width, c.height); R.render(scene, cam); ta?.remet(cam); const c0 = c; if (this.voile > 0) c = this.voile === 2 && c.depthTexture ? this.passage.applique(R, scene, cam, c, this.bloom._fsQuad, this.fondu) : this.voilePasse(c);          // PASSAGE
+    const halo = this.force > .02, ac = R.autoClear;
     const cv = R.domElement, fus = on && !ta && this.fusion && !this.fxaa && c.width === cv.width && c.height === cv.height, src0 = on && !fus ? (R.autoClear = false, this.flouPasse(c, cam)) : c, src = ta ? ta.passe(R, src0, c, cam, cv.width, cv.height) : src0; R.autoClear = ac; if (fus) this.regleFlou(u, c, cam);          // fused : the final pass samples the scene target at its own texel centres, so the blur is computed exactly where the separate pass would have stored it
-    if (halo) this.halo(ta ? src.texture : c.texture); u.tS.value = src.texture; u.tH.value = halo ? this.bloom.renderTargetsHorizontal[0].texture : this.noir; u.uH.value = halo ? this.force*1.3 : 0; u.uE.value = this.expo; u.uF.value = ta ? -NET : this.fxaa ? 1 : 0; u.uPx.value.set(1/src.width, 1/src.height); R.setRenderTarget(null); R.autoClear = false; (fus ? this.qf : this.q).render(R); R.autoClear = ac; return c;          // depth of field and final pass : opaque full-screen quads without depth test, every pixel written, so no clear before them
+    if (this.muet) return c0;          // warm-up : every pass is run, nothing reaches the screen
+    if (halo) this.halo(ta ? src.texture : c.texture); u.tS.value = src.texture; u.tH.value = halo ? this.bloom.renderTargetsHorizontal[0].texture : this.noir; u.uH.value = halo ? this.force*1.3 : 0; u.uE.value = this.expo; u.uF.value = ta ? -NET : this.fxaa ? 1 : 0; u.uPx.value.set(1/src.width, 1/src.height); R.setRenderTarget(null); R.autoClear = false; (fus ? this.qf : this.q).render(R); R.autoClear = ac; return c0;          // depth of field and final pass : opaque full-screen quads without depth test, every pixel written, so no clear before them
   }
 }

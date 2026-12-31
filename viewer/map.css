@@ -29,6 +29,9 @@
 #carte .cet svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 #carte .cet svg line{stroke:var(--pc-encre);stroke-width:1.1;stroke-opacity:.8}
 #carte .cet:hover svg line{stroke:#8c2b17}
+/* phone : a name with no free place keeps only its point ; it comes back when the plan is enlarged */
+#carte .cet.tu button,#carte .cet.tu svg{visibility:hidden}
+#carte .cet.tu i{opacity:.55}
 /* compass rose and scale */
 #carte .crose{position:absolute;pointer-events:none;color:var(--pc-encre)}
 #carte .crose svg{display:block;width:100%;height:auto}
@@ -44,7 +47,7 @@ body.carte-ouverte #pied{z-index:31}
 @media (max-width:700px),(pointer:coarse) and (max-height:520px){
   #carte .cecrit{top:62px;font-size:15px;letter-spacing:.06em}
   #carte .cpc{border-radius:0!important;box-shadow:none}
-  #carte .cet button{font-size:15.5px;padding:5px 6px}
-  #carte .cet.grand button{font-size:11.5px}
+  #carte .cet button{font-size:14.5px;padding:4px 5px}
+  #carte .cet.grand button{font-size:11px;letter-spacing:.16em}
 }
 @media (prefers-reduced-motion:reduce){#carte,#carte .cpc,#carte .cecrit span,#carte .cecrit.fond{transition:none}}

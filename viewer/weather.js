@@ -8,7 +8,7 @@ const u = v => ({ value: v });
 // uMouille: wet surfaces; uOmbreN: strength of cloud shadows; uVent: 0 calm, 1 windy; uDerive: cloud advance (replaces uTemps*.0006); uEclair: direction, strength; uArc: rainbow; uPluie: rings on the lake; uNuages: extra clouds
 Object.assign(U, { uMouille: u(0), uOmbreN: u(0), uVent: u(0), uDerive: u(.012), uPluie: u(0), uArc: u(0), uNuages: u(0), uEclair: u(new THREE.Vector4(0, .1, 1, 0)) });
 // ciel, amb, direct: colour multipliers; couvert, brume: added to the current values; allure: speed of the clouds
-const CALME = { couvert: 0, brume: 0, ciel: [1, 1, 1], amb: [1, 1, 1], direct: [1, 1, 1], mouille: 0, vent: 0, allure: 1, ombres: 0, pluie: 0, flocons: 0, feuilles: 0, eclairs: 0, arc: 0, nuages: 0, nappe: 0, clair: 0, scene3: 0, scene1: 0 };
+const CALME = { couvert: 0, brume: 0, ciel: [1, 1, 1], amb: [1, 1, 1], direct: [1, 1, 1], mouille: 0, vent: 0, allure: 1, ombres: 0, pluie: 0, flocons: 0, feuilles: 0, eclairs: 0, arc: 0, nuages: 0, nappe: 0, clair: 0, scene3: 0, scene1: 0, chaud: 0 /* warmth of the castle (uChaud, ciel.js) asked by the weather of one film shot */ };
 const TEMPS = {
   Showers: { couvert: .50, nuages: .05, brume: .06, ciel: [.88, .92, .97], amb: [.92, .95, 1], direct: [1.3, 1.2, 1.05], mouille: .75, vent: .15, allure: 1.6, ombres: .5, pluie: .6, arc: 1 },
   Cloudy: { couvert: 1, nuages: .10, brume: .10, ciel: [1.24, 1.10, .98], direct: [1.15, 1.1, 1.03], allure: 2.2, ombres: .85, vent: .1 },
@@ -24,7 +24,9 @@ TEMPS.Dawn = { couvert: .15, nappe: .22, brume: .30, ciel: [1.16, 1.02, .80], am
 TEMPS.Haze = { ...TEMPS.Overcast, brume: .60, nuages: -1.5, ciel: [1.10, 1.09, 1.04], amb: [.95, 1., 1.06], flocons: .35 };          // snowy aerial shot (cameras 2, 10) : the hills fade into the white
 TEMPS.Clear = { ombres: .32, clair: 1 }; TEMPS.Lake = { ...TEMPS.Clear, scene1: 1 };          // Lake : film camera 1, clear night with its own lamps
 //          // fair weather : discreet cloud shadows, gliding slowly
-const FILM = [[], ['Lake'], ['Overcast', 'Cloudy', 'Mist', 'Fog', 'Dawn'], ['Haze']];          // weathers of the film scenes only (overcast autumn of the Quidditch shots): accepted by choisit, absent from the visitor's dial
+TEMPS.Dore = { couvert: .30, nuages: -1.5, ciel: [1.42, 1.20, .78], amb: [1.12, 1., .76], direct: [1.22, 1.02, .74], chaud: 1.6, allure: .8 };          // 1:24, under the stone bridge : pale golden afternoon, cream to pale green sky, no fog
+TEMPS.Veil = { couvert: .70, nuages: -1.5, brume: .16, ciel: [1.26, 1.12, .96], amb: [1.06, 1.02, .92], direct: [1.1, 1.02, .86], ombres: .15, allure: .8 };          // 0:08, glasshouses in summer : pale milky sky, soft warm light
+const FILM = [[], ['Lake', 'Veil', 'Dore'], ['Overcast', 'Cloudy', 'Mist', 'Fog', 'Dawn', 'Dore'], ['Haze']];          // weathers of the film scenes only (overcast autumn of the Quidditch shots): accepted by choisit, absent from the visitor's dial
 const SAISONS = [['Clear', 'Showers', 'Cloudy'], ['Clear', 'Cloudy', 'Thunderstorm'], ['Clear', 'Rain', 'Windy'], ['Clear', 'Snowfall', 'Overcast']];
 const AIR = U.uAir.value;
 const LOINA = new URLSearchParams(location.search).get('loin') === '1' ? 0 : 1, LOIN = LOINA ? .38 : 1, mel1 = (a, b, t) => a+(b-a)*t;          // 23/12, user : the far haze looked like fog ; ?loin=1 shows the former strength (dusk)

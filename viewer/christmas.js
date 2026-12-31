@@ -5,14 +5,13 @@ import { THREE, U, M } from './common.js';
 import * as AS from './tree_assets.js';
 
 // x, y (floor), z, door width, door height, outward x, outward z (castle units), garland (1 = arch of lights)
-const PORTES = [
-  [105.9, -47.0, -31.2, .75, 4.39, .15, .68, 1],          // main entrance
-  [241.0, -60.6, -31.9, 1.39, 2.21, -.47, -.65, 1],          // Great Hall
-  [174.3, -103.2, 99.6, 2.0, 2.35, -.26, .91, 1],          // south gatehouse
-  [132.1, -46.6, -62.2, 1.75, 4.3, -.33, .68, 0],
-  [177.0, -50.4, -51.3, 1.39, 2.31, -.73, .02, 0],
-  [242.3, -59.5, 1.9, 1.9, 2.0, .74, .09, 0],
-  [94.0, -72.3, -178.5, 1.8, 2.34, .74, -.29, 0]
+const PORTES = [          // doors of the new castle (vie/eleves/portes.py)
+  [103.8, -48.64, -23.8, 3.1, 4.4, 0, 1, 1],          // main entrance : arch of the porch
+  [81.52, -53.3, -109.59, 1.96, 3.29, -.69, -.72, 1],          // court of the animals, door of the north wing
+  [142.3, -48.7, -100.6, 2.6, 4.2, 1, .05, 1],          // astronomy court, west door
+  [85.3, -53.3, -113.3, 1.42, 3.02, -.7, -.72, 0],
+  [51.7, -53.3, -118.1, 2.0, 2.62, 1, -.02, 0],
+  [309.1, -68.7, -45.2, 2.1, 3.5, .12, .99, 0]
 ];
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), Z = V(0, 0, 1), CHATEAU = [.42, -.12];
 let sd = 7; const al = () => (sd = sd*16807%2147483647)/2147483647;

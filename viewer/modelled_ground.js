@@ -24,7 +24,7 @@ export function enfonceTerrain(m, d) {
   if (baisse) for (let q = 0; q < baisse.length; q++) if (baisse[q] < Af[q]) { Af[q] = baisse[q]; H[q] = Math.min(65535, Math.max(0, Math.round((Af[q]-m.h0)/m.hk))); }
   const dess = Af.slice();
   for (let q = 0; q < sol.length; q++) { const s = sol[q]; if (!(s === s)) continue; dess[q] = s+LEVE; const h = s-SOUS*Math.min(1, Math.max(0, G.d[q]-1)/(BORD-1)); Af[q] = Math.min(Af[q], h); H[q] = Math.min(65535, Math.max(0, Math.round((Af[q]-m.h0)/m.hk))); }
-  G.dess = dess;
+  G.dess = dess; G.Af = Af;
 }
 export const hauteursSolBleu = () => G?.dess ?? null;
 // true inside the modelled ground : no rock block there
@@ -81,4 +81,25 @@ export function maillageSolBleu(mat) {
     const m = new THREE.Mesh(g, mat); m.name = 'sol_bleu'; m.userData = { n: I.length, l: LE.length, k: 0 }; m.receiveShadow = true; m.matrixAutoUpdate = false; m.raycast = () => {}; o.add(m);
   }
   o.geometry = { dispose() { for (const m of o.children) m.geometry.dispose(); } }; return o;          // terrain.js frees the ground through .geometry.dispose()
+}
+// Muggle mode (moldu.js) : without the walls around it, the edge of this sheet hangs in the air. What is steep or only a narrow strip above the terrain goes, and an earth face closes the rest of the edge down to the terrain.
+// o : the group of maillageSolBleu. Returns the triangles of the faces (P positions, K 1 at the top 0 at the foot, I index) and coupe(true|false), which takes the hanging quads out of the drawing or puts them back
+// height of the modelled ground as drawn, null outside it
+export function solDessine(x, z) { if (!G) return null; const { maille, dess, n: [nz, nx], X0, Z0, PAS } = G, j = Math.round((x-X0)/PAS), i = Math.round((z-Z0)/PAS); return i < 0 || j < 0 || i >= nz || j >= nx || !maille[i*nx+j] ? null : dess[i*nx+j]; }
+export function bordsSolBleu(o) {
+  if (!G?.Af || !o) return null; const { maille, dess, Af, n: [nz, nx], X0, Z0, PAS } = G, b = q => maille[q], N = nz*nx, A = new Uint8Array(N), r = Math.max(1, Math.round(1.4/S/PAS)), W = nx+1;
+  for (let i = 0; i < nz-1; i++) for (let j = 0; j < nx-1; j++) { const q = i*nx+j; if (!b(q) || !b(q+1) || !b(q+nx) || !b(q+nx+1)) continue; const a = dess[q], c = dess[q+1], d = dess[q+nx], e = dess[q+nx+1]; if (Math.max(a, c, d, e)-Math.min(a, c, d, e) <= Math.max(1/S, 1.6*PAS)) A[q] = 1; }
+  const somme = M => { const T = new Int32Array((nz+1)*W); for (let i = 0; i < nz; i++) for (let j = 0, l = 0; j < nx; j++) { l += M[i*nx+j]; T[(i+1)*W+j+1] = T[i*W+j+1]+l; } return (i, j) => { const a = Math.max(0, i-r), c = Math.min(nz, i+r+1), d = Math.max(0, j-r), e = Math.min(nx, j+r+1); return T[c*W+e]-T[a*W+e]-T[c*W+d]+T[a*W+d]; }; };
+  const plein = (2*r+1)**2, E = new Uint8Array(N), s1 = somme(A); for (let i = r; i < nz-r; i++) for (let j = r; j < nx-r; j++) if (A[i*nx+j] && s1(i, j) === plein) E[i*nx+j] = 1;
+  const s2 = somme(E); for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const q = i*nx+j; if (!A[q] || s2(i, j)) continue; let g = 0; for (let a = -2; a < 4; a++) for (let c = -2; c < 4; c++) g = Math.max(g, dess[q+a*nx+c]-Af[q+a*nx+c] || 0); if (g*S > .8) A[q] = 0; }
+  // edges of the sheet, then their outline smoothed (the grid would make steps of it) and pushed outwards at the foot
+  const P = [], K = [], n = new Map(), F = [], pt = q => { let v = n.get(q); if (!v) { let y = Af[q]; for (const d of [1, -1, nx, -nx]) y = Math.min(y, Af[q+d]); n.set(q, v = { x: X0+(q%nx)*PAS, z: Z0+Math.floor(q/nx)*PAS, h: dess[q], b: Math.min(y, dess[q])-.3/S, v: [], ox: 0, oz: 0 }); } return v; };
+  const face = (q, t, ox, oz) => { const a = pt(q), c = pt(t); a.v.push(c); c.v.push(a); for (const e of [a, c]) { e.ox += ox; e.oz += oz; } F.push([a, c]); };
+  for (let i = 1; i < nz-2; i++) for (let j = 1; j < nx-2; j++) { const q = i*nx+j; if (!A[q]) continue; if (!A[q-1]) face(q, q+nx, -1, 0); if (!A[q+1]) face(q+nx+1, q+1, 1, 0); if (!A[q-nx]) face(q+1, q, 0, -1); if (!A[q+nx]) face(q+nx, q+nx+1, 0, 1); }
+  for (let k = 0; k < 6; k++) { for (const e of n.values()) { const m = e.v.length+2; e.t = ['x', 'z', 'ox', 'oz'].map(c => (2*e[c]+e.v.reduce((s, w) => s+w[c], 0))/m); } for (const e of n.values()) [e.x, e.z, e.ox, e.oz] = e.t; }
+  for (let k = 0; k < 4; k++) { for (const e of n.values()) e.t = Math.min(e.b, ...e.v.map(w => w.b)); for (const e of n.values()) e.b = e.t; }          // foot : the lowest of the neighbours, no comb
+  const id = new Map(), I = [], som = e => { if (!id.has(e)) { id.set(e, P.length/3); const l = Math.hypot(e.ox, e.oz) || 1, u = e.ox/l, w = e.oz/l, g = Math.min(.55/S, (e.h-e.b)*.4), f = g+Math.min(1.6/S, (e.h-e.b)*.2); P.push(e.x-u*.35/S, e.h-.02/S, e.z-w*.35/S, e.x+u*g, e.h-g*.35, e.z+w*g, e.x+u*f, e.b, e.z+w*f); K.push(1, 1, 1, .97, .97, .97, 0, 0, 0); } return id.get(e); };
+  for (const [a, c] of F) { if (Math.max(a.h-a.b, c.h-c.b)*S < .45) continue; const u = som(a), w = som(c); I.push(u, u+1, w+1, u, w+1, w, u+1, u+2, w+2, u+1, w+2, w+1); }
+  const L = []; let nb = 0; for (const m of o.children) { const g = m.geometry, p = g.attributes.position.array, X = g.index.array, V = []; for (let t = 0; t < X.length; t += 6) { const i0 = p[3*X[t]], j0 = p[3*X[t]+1], i1 = p[3*X[t+2]], j1 = p[3*X[t+2]+1]; let ote = false; for (let i = i0; i < i1 && !ote; i++) for (let j = j0; j < j1; j++) if (!A[i*nx+j]) { ote = true; break; } if (ote) V.push(t); } if (V.length) { nb += V.length; L.push({ g, V, S: null }); } }
+  G.Af = null; return { P, K, I, nb, coupe(oui) { for (const e of L) { const X = e.g.index; if (oui && !e.S) { e.S = e.V.map(t => X.array.slice(t, t+6)); for (const t of e.V) X.array.fill(0, t, t+6); } else if (!oui && e.S) { e.V.forEach((t, k) => X.array.set(e.S[k], t)); e.S = null; } else continue; X.needsUpdate = true; } } };
 }

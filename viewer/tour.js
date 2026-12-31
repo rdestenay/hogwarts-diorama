@@ -16,13 +16,13 @@ function moyenne(a, w) { const n = a.length, o = new Float32Array(n); let s = 0;
 function maximum(a, w) { const n = a.length, o = new Float32Array(n); for (let i = 0; i < n; i++) { let m = -1e9; for (let k = -w; k <= w; k++) m = Math.max(m, a[(i+k+n)%n]); o[i] = m; } return o; }
 export class Tour {
   constructor({ bornes, zones, defaut }) {
-    const C = new V3(), L = ['grande_salle', 'donjon_central', 'tours_centrales', 'tour_nord'].map(k => centre(zones, k)).filter(Boolean); if (L.length) { for (const p of L) C.add(p); C.multiplyScalar(1/L.length); } else C.copy(defaut); C.y = defaut.y;
-    const S = centre(zones, 'quidditch'), H = centre(zones, 'cabane'), pol = (o, az, r, h) => new V3(o.x+Math.sin(az*RAD)*r*M, o.y+h*M, o.z+Math.cos(az*RAD)*r*M), P = [], T = [], mets = (p, t) => { P.push(p); T.push(t); };
+    const C = new V3(), L = ['groupe_grande_salle', 'groupe_centre', 'groupe_astro', 'groupe_nord'].map(k => centre(zones, k)).filter(Boolean); if (L.length) { for (const p of L) C.add(p); C.multiplyScalar(1/L.length); } else C.copy(defaut); C.y = defaut.y;
+    const S = centre(zones, 'groupe_quidditch'), H = zones?.repris_ancien ? new V3(1.4513, -0.2992, -.506) : null /* the hut ; that block also holds the old paths */, pol = (o, az, r, h) => new V3(o.x+Math.sin(az*RAD)*r*M, o.y+h*M, o.z+Math.cos(az*RAD)*r*M), P = [], T = [], mets = (p, t) => { P.push(p); T.push(t); };
     const cible = (dy = 24) => C.clone().add(new V3(0, dy*M, 0));
     for (let k = 0; k < 12; k++) mets(pol(C, 200+30*k, 340+28*Math.sin(k*.52), 92+22*Math.sin(k*.9+1)), cible(22+8*Math.sin(k*.7)));          // the tour of the castle
     if (S) { const g = bornes.sol(S.x, S.z), B = new V3(S.x, g, S.z), regard = B.clone().add(new V3(0, 10*M, 0)); for (const [az, r, h] of [[107, 195, 78], [150, 200, 72], [195, 200, 66], [240, 200, 68], [285, 200, 76]]) mets(pol(B, az, r, h), regard.clone()); }          // the arc around the stadium
     for (const [az, r, h] of [[250, 340, 90], [292, 335, 80], [335, 345, 84], [15, 340, 86], [50, 330, 80]]) mets(pol(C, az, r, h), cible(20));          // in front of the castle
-    if (H) { const g = bornes.sol(H.x, H.z), B = new V3(H.x, g, H.z), regard = B.clone().add(new V3(0, 6*M, 0)); for (const [az, r, h] of [[325, 95, 32], [280, 90, 30], [235, 90, 32], [190, 92, 34], [145, 95, 38]]) mets(pol(B, az, r, h), regard.clone()); }          // the arc around the hut
+    if (H) { const g = bornes.sol(H.x, H.z), B = new V3(H.x, g, H.z), regard = B.clone().add(new V3(0, 6*M, 0)); for (const [az, r, h] of [[0, 92, 48], [-20, 84, 38], [-55, 86, 42], [-110, 88, 44], [-150, 90, 44]] /* on the open side, south then west : in the east the wood hides the hut */) mets(pol(B, az, r, h), regard.clone()); }          // the arc around the hut
     mets(pol(C, 130, 350, 128), cible(30));          // return: above the castle, then the tour starts again
     const cp = new THREE.CatmullRomCurve3(P, true, 'centripetal'), ct = new THREE.CatmullRomCurve3(T, true, 'centripetal');
     const X = new Float32Array(N), Y = new Float32Array(N), Z = new Float32Array(N), TX = new Float32Array(N), TY = new Float32Array(N), TZ = new Float32Array(N), q = new V3(), pl = new Float32Array(N);

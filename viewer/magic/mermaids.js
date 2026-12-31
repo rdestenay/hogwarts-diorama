@@ -9,7 +9,7 @@ const GEL = TER.uGel ?? { value: 0 };
 // seconds between passes, length of a pass, speed (m/s)
 const CYCLE = 210, PASSE = 9, VIT = 1.3;
 // places [x, z, heading x, heading z] : under the castle cliff, open water, west shore, north water, under the north cliff ; all 24 to 100 m from the shore and far from the squid
-const ZONES = [[-.20, -.42, .12, -1], [-.50, -.50, .6, -.8], [-.78, -.40, .15, 1], [-.28, -1.10, -.7, .7], [.15, -1.70, 1, .25]];
+const ZONES = [[-.33, -.42, .12, -1], [-.50, -.50, .6, -.8], [-.70, -.40, .15, 1], [-.24, -1.10, -.7, .7], [.06, -1.70, 1, .25]];
 const ha = x => { const s = Math.sin(x*12.9898)*43758.5453; return s-Math.floor(s); };
 const lis = (a, b, x) => { x = Math.min(1, Math.max(0, (x-a)/(b-a))); return x*x*(3-2*x); };
 const VS = `uniform vec3 uC;uniform vec2 uH;uniform vec4 uS;varying vec2 vL;varying vec3 vR;

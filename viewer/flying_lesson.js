@@ -3,13 +3,13 @@
 // Same interface as Joueurs: new CoursVol(scene, { qualite 0-2, calme, debut }), maj(t, dt, ambiance, cam) -> true if visible and animated, cadence, visible, qualite(n), dispose(). Quality 0: simple silhouettes, no shadows. Reduced motion: the starting circle, motionless. Absent at night.
 import { THREE, U, CIEL, M } from './common.js';
 import { geoEleve, geoBalai, matiereEleve, instances } from './students/student.js';
-import { DUREE, N, OR, SOL, E, PROF, TOUS, CENTRE, ASSISE, taille, tableau } from './flying_lesson/lesson.js';
+import { DUREE, N, OR, PENTE, SOL, E, PROF, TOUS, CENTRE, ASSISE, taille, tableau } from './flying_lesson/lesson.js';
 const COUCHE = 3, PRES = 270, LOIN = 400, f1 = v => ({ value: v }), lis = (a, b, x) => { x = Math.min(1, Math.max(0, (x-a)/(b-a))); return x*x*(3-2*x); };          // PRES, LOIN: distances (m) at which the lesson is fully there / absent, for a field of 42 degrees
 const LIT = `uniform highp sampler2D uTr;uniform float uT,uVoile;attribute vec2 aE;
 vec4 lu(int l,int i){return texelFetch(uTr,ivec2((i%${N}+${N})%${N},l),0);}
 vec4 ligne(int k){float x=uT*${(N/DUREE).toFixed(5)};int i=int(floor(x)),l=int(aE.x+.5)*4+k;float f=x-floor(x);vec4 a=lu(l,i-1),b=lu(l,i),c=lu(l,i+1),d=lu(l,i+2);return b+.5*f*(c-a+f*(2.*a-5.*b+4.*c-d+f*(3.*(b-c)+d-a)));}
 float onde(float n,float p){return sin(uT*n*${(2*Math.PI/DUREE).toFixed(7)}+p);}
-vec3 page(vec3 p){return vec3(${OR.map(v => v.toFixed(5))})+p*${M.toFixed(9)};}
+vec3 page(vec3 p){return vec3(${OR.map(v => v.toFixed(5))})+vec3(p.x,p.y+dot(p.xz-vec2(${CENTRE.map(v => v.toFixed(4))}),vec2(${PENTE.map(v => v.toFixed(5))})),p.z)*${M.toFixed(9)};}
 `;
 const CORPS = LIT + `void place(out vec3 O,out mat3 B,out Pose o,out float vu){vec4 a=ligne(0),b=ligne(1);float m=clamp(a.w,0.,1.),br=clamp(b.w,0.,1.),h=aE.x*2.4,vol=smoothstep(.5,1.,m),tient=smoothstep(.12,.28,m),pr=step(${PROF-.5},aE.x),pas=ligne(2).w;vec3 f=normalize(vec3(b.x,0.,b.y)),g=vec3(f.z,0.,-f.x);vu=uVoile;
  float pen=.24*vol,r=b.z;vec3 y=vec3(0.,1.,0.),F=f*cos(pen)-y*sin(pen),Y=y*cos(pen)+f*sin(pen),X=g*cos(r)-Y*sin(r);Y=Y*cos(r)+g*sin(r);vec3 s=a.xyz+y*.78*aE.y;O=page(s-Y*.78*aE.y);B=mat3(X,Y,F)*aE.y*${M.toFixed(9)};

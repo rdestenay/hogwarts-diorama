@@ -13,9 +13,11 @@ const NS = 'http://www.w3.org/2000/svg', MAXZ = 6, LEGENDE = 'I solemnly swear t
 // Labels: card id -> [x offset, y offset in screen pixels, class]. Places without an entry are placed above the point.
 const PLACES = {
   great_hall: [-78, 6, ''], entrance_hall: [-72, 42, ''], headmaster: [36, 64, ''], ravenclaw: [58, 34, ''], gryffindor: [-76, -4, ''],
-  astronomy: [-60, -30, ''], charms: [66, 6, ''], courtyard: [0, -26, ''], topiary: [-74, -10, ''], quidditch: [0, 0, 'grand'], flying: [0, 0, 'grand'],
-  hagrid: [0, -24, ''], lake: [0, 0, 'grand eau'], forest: [0, 0, 'grand bois']
+  astronomy: [8, -32, ''], charms: [66, 6, ''], courtyard: [0, -26, ''], topiary: [-74, -10, ''], quidditch: [0, 0, 'grand'], flying: [0, 0, 'grand'],
+  hagrid: [-22, -24, ''], lake: [0, 0, 'grand eau'], forest: [0, 0, 'grand bois'], greenhouses: [0, 40, '']
 };
+// Phone : names in this order of importance ; each one is written only where it hides neither another name nor another place, close to its point. The last ones (DETAIL) wait until the plan is at least LARGE_DETAIL pixels wide on the screen (pinch).
+const ORDRE = ['great_hall', 'quidditch', 'gryffindor', 'astronomy', 'ravenclaw', 'forest', 'flying', 'lake', 'hagrid', 'greenhouses', 'owlery', 'courtyard', 'entrance_hall', 'headmaster', 'topiary', 'charms'], DETAIL = new Set(['courtyard', 'entrance_hall', 'headmaster', 'topiary', 'charms']), LARGE_DETAIL = 900;
 const GRAND = new Set(['quidditch', 'flying', 'lake', 'forest']);
 
 export class Carte {
@@ -32,8 +34,8 @@ export class Carte {
   async prepare() {
     if (this.pret) return this.pret;
     return this.pret = (async () => {
-      if (!document.querySelector('link[href$="parchment/parchment.css"]')) { const k = el('link'); k.rel = 'stylesheet'; k.href = new URL('parchment/parchment.css', ICI).href; document.head.append(k); }
-      if (!document.querySelector('link[href$="carte.css"]')) { const k = el('link'); k.rel = 'stylesheet'; k.href = new URL('map.css', ICI).href; document.head.append(k); }
+      if (!document.querySelector('link[href*="parchment/parchment.css"]')) { const k = el('link'); k.rel = 'stylesheet'; k.href = new URL('parchment/parchment.css', ICI).href; document.head.append(k); }
+      if (!document.querySelector('link[href$="carte.css"]')) { const k = el('link'); k.rel = 'stylesheet'; k.href = new URL('map.css?v=cbcc90791d', ICI).href; document.head.append(k); }
       const [P, F] = await Promise.all([fetch(new URL('map/plan.json', ICI)).then(r => r.json()), fetch(new URL('map_places.json', ICI)).then(r => r.json()).catch(() => ({ lieux: [] }))]);
       this.P = P; this.AR = P.largeur/P.hauteur;
       const R = this.racine = el('div'); R.id = 'carte'; R.hidden = true; R.setAttribute('role', 'dialog'); R.setAttribute('aria-label', "Marauder's Map"); R.setAttribute('aria-modal', 'true');
@@ -43,7 +45,7 @@ export class Carte {
       toile.append(img, cv); vue.append(toile); pc.append(vue); R.append(pc); document.body.append(R);
       this.etiquettes(F.lieux || [], P.lieux_extra || []); this.decor(); this.pistes = (P.pistes || []).map(p => this.piste(p.pts));
       this.ecrit = el('div', 'cecrit'); this.ecrit.setAttribute('aria-hidden', 'true'); this.ecrit.append(...[...LEGENDE].map(c => el('span', '', c))); pc.append(this.ecrit);
-      this.ecoute(); img.src = new URL('map/plan.svg', ICI).href;
+      this.ecoute(); img.src = new URL('map/plan.svg?v=2faeb6960a', ICI).href;
     })();
   }
   piste(pts) { const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1])); return { pts, L, long: L[L.length-1] }; }
@@ -57,7 +59,7 @@ export class Carte {
       if (u < 0 || u > 1 || v < 0 || v > 1) continue;
       const e = el('div', 'cet '+c); e.style.left = u*100+'%'; e.style.top = v*100+'%';
       if (!c.includes('grand')) { const s = document.createElementNS(NS, 'svg'), ln = document.createElementNS(NS, 'line'); ln.setAttribute('x2', dx*.82); ln.setAttribute('y2', dy*.82); s.append(ln); e.append(s, el('i')); }
-      const b = el('button', '', l.nom); b.type = 'button'; b.style.left = dx+'px'; b.style.top = dy+'px'; this.et.push({ e, b, ln: e.querySelector('line'), dx, dy, u, v, grand: c.includes('grand') }); b.onclick = ev => { if (this.dep > 5) { ev.preventDefault(); return; } this.va(l); }; e.append(b); this.toile.append(e);
+      const b = el('button', '', l.nom); b.type = 'button'; b.style.left = dx+'px'; b.style.top = dy+'px'; this.et.push({ id: l.id, e, b, ln: e.querySelector('line'), dx, dy, u, v, grand: c.includes('grand') }); b.onclick = ev => { if (this.dep > 5) { ev.preventDefault(); return; } this.va(l); }; e.append(b); this.toile.append(e);
     }
   }
   decor() {          // compass rose and scale (100 m), drawn in the plan: they follow the zoom
@@ -93,7 +95,7 @@ export class Carte {
     let pw, ph, p;
     if (mob) { pw = vw; ph = vh; p = 12; } else { p = Math.round(Math.min(vw, vh)*.05)+6; const mh = Math.min(vh*.94-2*p, (vw*.96-2*p)/AR); ph = mh+2*p; pw = mh*AR+2*p; }
     pc.width = pw+'px'; pc.height = ph+'px'; pc.borderRadius = mob ? '0' : ''; Object.assign(vu, { left: p+'px', top: p+'px', width: pw-2*p+'px', height: ph-2*p+'px' });
-    this.vw = pw-2*p; this.vh = ph-2*p; const tw = this.tw = Math.min(this.vw, this.vh*AR), th = this.th = tw/AR; Object.assign(this.toile.style, { width: tw+'px', height: th+'px' });
+    this.mob = mob; this.vw = pw-2*p; this.vh = ph-2*p; const tw = this.tw = Math.min(this.vw, this.vh*AR), th = this.th = tw/AR; Object.assign(this.toile.style, { width: tw+'px', height: th+'px' });
     if (init) { this.s = mob ? Math.min(1.7, Math.max(1, this.vh/th)) : 1; this.centre(.5, .55); } else this.cadre(); this.pose(); if (document.fonts?.ready) document.fonts.ready.then(() => this.evite());
     const k = Math.min(2, devicePixelRatio || 1); if (this.cv.width !== Math.round(tw*k)) { this.cv.width = Math.round(tw*k); this.cv.height = Math.round(th*k); }
   }
@@ -106,6 +108,7 @@ export class Carte {
     if (!this.et || this.ev) return; this.ev = requestAnimationFrame(() => {
       this.ev = 0; if (!this.ouverte) return; const T = this.toile, k = this.s, X = this.x, Y = this.y, W = this.tw, H = this.th, vw = this.vw, vh = this.vh, pris = [], pad = 4;
       const libre = (x, y, w, h) => x-w/2 > -2 && x+w/2 < vw+2 && y-h/2 > -2 && y+h/2 < vh+2 && pris.every(q => Math.abs(q[0]-x) > (q[2]+w)/2+pad || Math.abs(q[1]-y) > (q[3]+h)/2+pad);
+      if (this.mob) return this.eviteMob(); for (const t of this.et) t.e.classList.remove('tu');
       const ordre = [...this.et].sort((a, b) => b.grand - a.grand);
       for (const t of ordre) {
         const ax = X+t.u*W*k, ay = Y+t.v*H*k, w = t.b.offsetWidth || 80, h = t.b.offsetHeight || 20; let dx = t.dx, dy = t.dy;
@@ -117,6 +120,25 @@ export class Carte {
         pris.push([ax+dx, ay+dy, w, h]);
       }
     });
+  }
+  eviteMob() {
+    const k = this.s, X = this.x, Y = this.y, W = this.tw, H = this.th, vw = this.vw, vh = this.vh, bord = 16, pad = 5, pris = [], V = this.vue.getBoundingClientRect(), rang = t => { const i = ORDRE.indexOf(t.id); return i < 0 ? 99 : i; };
+    for (const q of [this.bouton, document.getElementById('fermeCarte')]) { const r = q?.getBoundingClientRect(); if (r?.width) pris.push([r.left+r.width/2-V.left, r.top+r.height/2-V.top, r.width, r.height]); }
+    const L = this.et.map(t => ({ t, ax: X+t.u*W*k, ay: Y+t.v*H*k, w: t.b.offsetWidth || 80, h: t.b.offsetHeight || 20 })).sort((a, b) => rang(a.t)-rang(b.t)), pts = L.filter(q => !q.t.grand && !(DETAIL.has(q.t.id) && W*k < LARGE_DETAIL));
+    for (const q of L) {
+      const { t, ax, ay, w, h } = q, dedans = ax > 0 && ax < vw && ay > 0 && ay < vh; let pose = null;
+      const libre = (dx, dy) => { const x = ax+dx, y = ay+dy; return x-w/2 > bord && x+w/2 < vw-bord && y-h/2 > bord && y+h/2 < vh-bord && pris.every(p => Math.abs(p[0]-x) > (p[2]+w)/2+pad || Math.abs(p[1]-y) > (p[3]+h)/2+pad) && pts.every(p => p === q || Math.abs(p.ax-x) > w/2+5 || Math.abs(p.ay-y) > h/2+3); };
+      if (t.grand) {          // written over its place ; pushed in from the edge when the place itself is on the screen
+        const dx = Math.min(vw-bord-1-w/2, Math.max(bord+1+w/2, ax))-ax, dy = Math.min(vh-bord-1-h/2, Math.max(bord+1+h/2, ay))-ay; if (Math.abs(dx) < w/2+20 && Math.abs(dy) < h) for (const v of [0, -1, 1, -2, 2]) if (libre(dx, dy+v*(h+2))) { pose = [dx, dy+v*(h+2)]; break; }
+      } else if (dedans && !(DETAIL.has(t.id) && W*k < LARGE_DETAIL)) {
+        const a0 = Math.atan2(t.dy, t.dx), C = []; if (t.la) C.push(t.la);          // keeps its side while the plan slides
+        for (const r of [1, 1.6, 2.3]) for (let a = 0; a < 16; a++) { const an = a0+(a % 2 ? 1 : -1)*Math.ceil(a/2)*Math.PI/8; C.push([Math.cos(an)*(w/2+9), Math.sin(an)*(h/2+8)*r]); }
+        for (const c of C) if (Math.hypot(Math.max(0, Math.abs(c[0])-w/2), c[1]) > 6 && libre(...c)) { pose = c; break; }
+      }
+      t.la = t.grand ? null : pose; t.e.classList.toggle('tu', !pose); if (!pose) continue;
+      const [dx, dy] = pose; t.b.style.left = dx+'px'; t.b.style.top = dy+'px'; pris.push([ax+dx, ay+dy, w, h]);
+      if (t.ln) { t.ln.setAttribute('x2', Math.max(-1, Math.min(1, dx/(w/2+9)))*Math.max(0, Math.abs(dx)-w/2)); t.ln.setAttribute('y2', dy-Math.sign(dy)*Math.min(Math.abs(dy), h/2-4)); }
+    }
   }
   zoom(f, cx, cy) { const s = Math.min(MAXZ, Math.max(1, this.s*f)), r = s/this.s; this.x = cx-(cx-this.x)*r; this.y = cy-(cy-this.y)*r; this.s = s; this.cadre(); this.pose(); }
   // ---------- gestes : glisser, molette, pincer ----------

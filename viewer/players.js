@@ -3,9 +3,9 @@
 // Outfits based on the teaser: burgundy robe with gold stripes, hood down the back, gold number; the yellow team is inferred from a yellow sleeve glimpsed in the shot of the stand.
 import { THREE, U, BRUIT, CIEL } from './common.js';
 import { DUREE, CAPTURE, N, MOBILES, ORIGINE, ROT, ECHELLE, DONNEES } from './players/paths.js';
-import { BUTS, PLACES } from './players/crowd.js';
+import { BUTS, JETS, PLACES } from './players/crowd.js';
 const COUCHE = 3, ALLURE = 1, PRES = 270, LOIN = 400, f1 = v => ({ value: v }), V = (x, y, z) => new THREE.Vector3(x, y, z);          // PRES, LOIN: distances (m) at which the match is fully there / absent, for a 42 degree field of view
-const CENTRE = V(...ORIGINE).add(V(-4*ROT[0], 14, 4*ROT[1]).multiplyScalar(ECHELLE)), RAYON = 74*ECHELLE, M = ECHELLE;
+const CENTRE = V(...ORIGINE).add(V(0, 14, 0).multiplyScalar(ECHELLE)), RAYON = 84*ECHELLE, M = ECHELLE;
 const SC = 14.5, DC = 29;          // camera 35: moment shown first, length of one round (s)
 const lis = (a, b, x) => { x = Math.min(1, Math.max(0, (x-a)/(b-a))); return x*x*(3-2*x); };
 // ---------- geometry: three poses of the right arm (broom handle, arm outstretched, ball clutched)
@@ -68,7 +68,7 @@ const VS = `uniform highp sampler2D uTr;uniform float uT,uVoile;const float M=${
 vec3 tourneS(vec3 p){return vec3(RT.x*p.x+RT.y*p.z,p.y,-RT.y*p.x+RT.x*p.z);}vec3 monde(vec3 p){return ORI+tourneS(p)*M;}
 vec4 lit(int i,int l){return texelFetch(uTr,ivec2(i%${N},l),0);}
 vec4 lieuA(int e,float t){float s=t*${(N/DUREE).toFixed(4)}+${N}.;int i=int(s);float f=fract(s);vec4 a=lit(i-1,e),b=lit(i,e),c=lit(i+1,e),d=lit(i+2,e);return .5*(2.*b+(c-a)*f+(2.*a-5.*b+4.*c-d)*f*f+(3.*b-a-3.*c+d)*f*f*f);}
-vec4 lieu(int e){return lieuA(e,uT);}float vive(int e){return distance(lieuA(e,uT+.06).xyz,lieuA(e,uT-.06).xyz)*${(1.1/.12).toFixed(3)};}          // m/s
+vec4 lieu(int e){return lieuA(e,uT);}float vive(int e){return distance(lieuA(e,uT+.06).xyz,lieuA(e,uT-.06).xyz)*${(1/.12).toFixed(3)};}          // m/s
 vec4 cap(int e){float s=uT*${(N/DUREE).toFixed(4)};int i=int(s)+${N};return mix(lit(i,e+${MOBILES}),lit(i+1,e+${MOBILES}),fract(s));}
 float onde(float k,float ph){return sin(uT*floor(k*${(DUREE/120).toFixed(4)}+.5)*${(2*Math.PI/DUREE).toFixed(8)}+ph);}`;          // integer k: the loop closes seamlessly
 const FS = `uniform float uVoile;
@@ -123,7 +123,7 @@ void main(){vec4 l=lieu(int(aI.x+.5));float a=uT*${(2*Math.PI/DUREE*260).toFixed
   ombres() {          // soft spots on the lawn, in the direction of the celestial body
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), 3)); g.setIndex([0, 2, 1, 0, 3, 2]); inst(g, { aI: [1, Array.from({ length: 14 }, (_, i) => i)] });
     this.ajoute('ombres', new THREE.Mesh(g, matiere(this.u, `attribute float aI;varying vec2 vP;varying float vO;void main(){int e=int(aI+.5);vec4 l=lieu(e),c=cap(e);vec3 s=vec3(RT.x*uAstre.x-RT.y*uAstre.z,uAstre.y,RT.y*uAstre.x+RT.x*uAstre.z);vec3 o=l.xyz-s*(l.y-.3)/max(s.y,.08);vec2 d=normalize(c.xz),q=vec2(-d.y,d.x);float f=1.+l.y*.02;vec2 p=q*position.x*.55*f+d*(position.z*1.25*f-.2);vP=position.xz;vO=smoothstep(.10,.22,s.y)*(1.-uCouvert)*smoothstep(0.,.5,max(uDirect.r,uDirect.g))/f;
- vec2 b=o.xz+p;if(length(b-vec2(44.,0.))>77.||length(b-vec2(-78.,0.))>107.)vO=0.;vec3 W=monde(vec3(b.x,.32,b.y));gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`,
+ vec2 b=o.xz+p;if(length(b/vec2(34.6,66.6))>1.)vO=0.;vec3 W=monde(vec3(b.x,.2,b.y));gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`,
       `varying vec2 vP;varying float vO;void main(){float a=(1.-smoothstep(.1,1.,length(vP)))*.8*vO*uVoile;if(a<.004)discard;gl_FragColor=vec4(0.,0.,0.,a);}`, { transparent: true, depthWrite: false })), 1);
   }
   eclat() {          // golden glint of the Golden Snitch: a brief sparkle, never continuous
@@ -138,8 +138,8 @@ void main(){vec4 l=lieu(int(aI.x+.5));float a=uT*${(2*Math.PI/DUREE*260).toFixed
     const num = [4, 5, 6, 2, 3, 9, 1, 4, 7, 8, 6, 5, 2, 1], I = [], L = []; for (let i = 0; i < 14; i++) { I.push(i, i < 7 ? 0 : 1, i%7, num[i]); L.push((i*.43+.62)%1, (i*.61+.2)%1, (i*.83)%1, .97+.08*((i*.47)%1)); }
     this.uC = f1(SC);
     const m = matiere({ ...this.u, uC: this.uC }, `uniform float uC;attribute vec3 aK;attribute vec4 aI,aL;varying vec3 vK,vN3,vF3,vT,vL;flat varying vec4 vI,vA;
-void main(){bool g=aI.y<.5;float s=1.15*uC-aI.z*1.75-(g?0.:.55)-.35*aL.z,x=33.5-s,ph=s*4.3+aL.x*6.28;
- float y=mix(.12,.88,clamp((x-26.)/1.45,0.,1.)),z=(g?.95:-.95)+(aL.y-.5)*.5+(g?.5:-.5)*(1.-smoothstep(16.,26.,x))*aL.x;vec3 p=position;
+void main(){bool g=aI.y<.5;float s=1.15*uC-aI.z*1.75-(g?0.:.55)-.35*aL.z,x=42.5-s,ph=s*4.3+aL.x*6.28;
+ float y=mix(.04,.5,clamp((x-37.6)/5.4,0.,1.)),z=1.15+(g?.95:-.95)+(aL.y-.5)*.5+(g?.5:-.5)*(1.-smoothstep(24.,36.,x))*aL.x;vec3 p=position;
  if(s<0.||x<4.){gl_Position=vec4(0.,0.,2.,1.);return;}
  if(aK.x>1.5&&aK.x<2.5&&aK.z>1.){float w=(aK.z-1.)*(aK.z-1.);p.x+=w*(.05*sin(ph)+.03*sin(ph*2.+aK.y*4.));p.z-=w*(.10+.05*sin(ph*2.+aK.y*3.));}
  if(aK.x>4.5&&aK.x<5.5)p.z+=.16*sin(ph)*sign(p.x);
@@ -148,7 +148,7 @@ void main(){bool g=aI.y<.5;float s=1.15*uC-aI.z*1.75-(g?0.:.55)-.35*aL.z,x=33.5-
     m.fragmentShader = this.joueursM.material.fragmentShader; this.ajoute('cortege', new THREE.Mesh(inst(geoMarcheur(), { aI: [4, I], aL: [4, L] }), m)); this.cortegeM.visible = false;
     // trodden snow: the ring track and the halfway line, brown through the snow (winter only)
     const g = new THREE.BufferGeometry(), v = [], k = [], ix = [], ruban = (n, f, l) => { const o = v.length/3; for (let i = 0; i <= n; i++) { const a = f(i/n), b = f(i/n+.001), dx = b[0]-a[0], dz = b[1]-a[1], e = Math.hypot(dx, dz); for (const c of [-1, 1]) { v.push(a[0]-dz/e*c*l, .15, a[1]+dx/e*c*l); k.push(c, a[0], a[1]); } if (i < n) ix.push(o+2*i, o+2*i+1, o+2*i+2, o+2*i+2, o+2*i+1, o+2*i+3); } };
-    ruban(40, t => { const a = (t-.5)*.7; return [-3.528+29.19*Math.cos(a), 58.36*Math.sin(a)]; }, .42); ruban(20, t => [25.3-24*t, 0], .34); for (let i = 0; i < 6; i++) { const o = v.length/3, x0 = 26+i*.29, x1 = i < 5 ? x0+.29 : 31.5, y = i < 5 ? .19+i*.17 : .93, w = i < 5 ? 1.7 : 1.95; for (const [x, z] of [[x0, -w], [x1, -w], [x1, w], [x0, w]]) { v.push(x, y, z); k.push(z/w, i < 5 ? i/5 : .5, 99); } ix.push(o, o+2, o+1, o, o+3, o+2); }          // steps and tunnel floor: trodden dark
+    ruban(40, t => { const a = (t-.5)*.7; return [34.3*Math.cos(a), 66.7*Math.sin(a)]; }, .42); ruban(28, t => [36.4-33*t, 1.15], .34); { const o = v.length/3, w = 1.7; for (const [x, z] of [[36.6, -w], [42.6, -w], [42.6, w], [36.6, w]]) { v.push(x, x < 40 ? .13 : .6, z+1.15); k.push(z/w, .5, 99); } ix.push(o, o+2, o+1, o, o+3, o+2); }          // steps and tunnel floor: trodden dark
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(k), 3)); g.setIndex(ix);
     this.ajoute('traces', new THREE.Mesh(g, matiere(this.u, `attribute vec3 aK;varying vec3 vK,vL,vF3,vT;void main(){vK=aK;vL=position;vec3 W=monde(position),q=W-cameraPosition;vF3=brume(vec3(0.),q,cameraPosition.y);vT=brume(vec3(1.),q,cameraPosition.y)-vF3;gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`,
       `varying vec3 vK,vL,vF3,vT;void main(){float n=bruit(vL*vec3(3.1,1.,3.1))*.6+bruit(vL*vec3(9.,1.,9.)+7.)*.4,a=smoothstep(1.05,.45,abs(vK.x)+(n-.5)*1.1)*(.55+.45*n)*.85*smoothstep(.2,.7,uNeige)*uVoile;bool so=vK.z>90.;if(so)a=smoothstep(1.08,.80,abs(vK.x)+(n-.5)*.35)*(.80+.2*n)*smoothstep(.2,.7,uNeige)*uVoile;if(a<.01)discard;vec3 c=so?mix(vec3(.055,.050,.046),vec3(.13,.115,.10),n):mix(vec3(.20,.145,.09),vec3(.40,.33,.25),n);gl_FragColor=vec4(cod(eclaire(c,normalize(vec3(0.,1.,0.)),1.)*vT+vF3),a);}`, { transparent: true, depthWrite: false })), 1); this.tracesM.visible = false;
@@ -162,13 +162,9 @@ void main(){bool g=aI.y<.5;float s=1.15*uC-aI.z*1.75-(g?0.:.55)-.35*aL.z,x=33.5-
   }
   jets() {          // the capture: columns of fire and pink powder that light up in a wave along the edge of the stands. Volume computed by ray marching in each column (density, shadow, fire light), no particles.
     // feet on the back rail of the two stands (quidditch_3d/stade.py : pt_lac and pt_col at depth D_T-.15, height HB) ; angles read on the film frame of camera 36
-    const L = []; let sd = 11; const al = () => (sd = sd*16807%2147483647)/2147483647, t0 = CAPTURE+.35, G = Math.PI/180, HB = 14.7;
-    const lac = (a, t) => L.push(55.17-106.16*Math.cos(a*G), HB+(Math.abs(a) < 4 ? 1.9 : 0), 106.16*Math.sin(a*G), t), col = (u, t) => L.push(-3.53+47.49*Math.cos(u*G), HB, 76.66*Math.sin(u*G), t);
-    for (let i = 0; i < 16; i++) lac(-22.3+45*i/15, t0+i/15*1.9);
-    for (let i = 0; i < 13; i++) col(34-69*i/12, t0+i/12*1.9);
-    this.jetsT = L.filter((_, i) => i%4 === 3);
+    let sd = 11; const al = () => (sd = sd*16807%2147483647)/2147483647, t0 = CAPTURE+.35, L = JETS.flatMap(([x, y, z, t]) => [x, y, z, t+t0]);
+    this.jetsT = L.filter((_, i) => i%4 === 3).filter(x => x < 900);
     // capture scene : 10 evenly spaced jets per side, lit one after the other (w >= 500 marks them ; the vertex shader shows only one family at a time)
-    for (let i = 0; i < 10; i++) { lac(20.5-4.75*i, 1000+t0+i*.25); col(-35.5+7.5*i, 1000+t0+i*.25); }
     const A = []; for (let i = 0; i < L.length/4; i++) A.push(al(), .84+.30*al(), al());
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); inst(g, { aJ: [4, L], aG: [3, A] });
     this.ajoute('jets', new THREE.Mesh(g, matiere({ ...this.u, uPas: f1(14), uJH: f1(1), uJL: f1(1), uSc: f1(0) }, `uniform float uJH,uSc;attribute vec4 aJ;attribute vec3 aG;flat varying vec3 vG,vO0,vDer;flat varying float vAge;varying vec3 vD,vF3,vT;
@@ -223,7 +219,7 @@ void main(){vec2 p=vP;float y=p.y-.42*vL*.62,te=length((p-vec2(0.,.80+.26*vL))*v
   }
   // dt: seconds since the previous frame; returns true if the match is visible and moving; this.cadence = useful frames per second
   maj(t, dt, ambiance, cam) {
-    const z = cam.projectionMatrix.elements[5]/2.6, v = 1-lis(PRES*z, LOIN*z, Math.max(0, cam.position.distanceTo(CENTRE)/M-40)); this.cadence = 0; this.visible = this.racine.visible = v > .01 && this.fr.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).intersectsSphere(this.sph);
+    const z = cam.projectionMatrix.elements[5]/2.6, v = (1-lis(PRES*z, LOIN*z, Math.max(0, cam.position.distanceTo(CENTRE)/M-40)))*(1-lis(.35, .65, U.uNuit.value)); /* no match at night (user, 27/12), same fade as the flying lesson */ this.cadence = 0; this.visible = this.racine.visible = v > .01 && this.fr.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).intersectsSphere(this.sph);
     if (!this.calme) this.t = (this.t+Math.min(Math.max(dt || 0, 0), .25)*ALLURE)%DUREE; if (this.relance && !this.calme && this.t > CAPTURE+14 && this.t < CAPTURE+30) { this.t = 3; this.relance = false; } if (!this.visible) return false; cam.layers.enable(COUCHE); this.u.uT.value = this.t; this.joie(); this.u.uVoile.value = v; if (this.calme) return false; if (this.sort && !this.fige) this.uC.value = (this.uC.value+Math.min(Math.max(dt || 0, 0), .25))%DC; this.cadence = 30; return true;
   }
   joie() { const j = [0, 0], t = this.t, f = (d, l) => lis(0, .6, d)*(1-lis(l*.5, l, d)); for (const [x, e] of BUTS) j[e] = Math.max(j[e], f(t-x, 5.5)); j[0] = Math.max(j[0], f(t-CAPTURE, 17)); let l = 0; if (t > CAPTURE && t < CAPTURE+5) for (const x of this.jetsT) { const a = t-x; l += lis(0, .05, a)*(1-lis(1.05, 1.95, a)); } this.uJoie.value.set(j[0], j[1], l/this.jetsT.length); }

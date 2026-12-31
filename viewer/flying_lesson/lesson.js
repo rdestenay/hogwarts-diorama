@@ -1,7 +1,7 @@
 // Choreography of the flying lesson (camera 5), pure computation without three.js: positions and poses sampled over a loop. Check: cours_de_vol/controle_lecon.js
 // Local frame of the garden, in metres: x east, y up, z south; origin = north-west corner of the lawn (OR in zones/cours_de_vol.py).
-export const DUREE = 168, N = 1008, OR = [.41282, -.4421, .5505], SOL = .085;
-export const PLACES = [[27.1, 39.2], [29.5, 38.0], [31.4, 36.6], [33.0, 34.4], [34.2, 32.3], [34.8, 29.6], [34.7, 26.7], [34.1, 24.6], [33.2, 22.5], [31.9, 20.1], [30.2, 18.7], [27.9, 17.5], [23.2, 16.9], [20.8, 17.4], [18.7, 18.4], [16.9, 19.5], [15.0, 21.7], [14.2, 23.8], [13.6, 26.2], [13.5, 28.7], [13.8, 31.2], [14.8, 34.0], [16.1, 35.7], [18.3, 37.3], [20.2, 38.7], [22.6, 39.0], [24.7, 39.1]];
+export const DUREE = 168, N = 1008, OR = [0.444591, -0.450268, 0.469345], SOL = .085, PENTE = [0.0328, -0.00384];          // vie/lecon_neuf.py : PENTE = tilt of the lawn (x, z)
+export const PLACES = [[27.87, 38.95], [30.18, 37.58], [31.97, 36.04], [33.41, 33.73], [34.45, 31.55], [34.86, 28.81], [34.55, 25.93], [33.79, 23.88], [32.74, 21.85], [31.27, 19.55], [29.48, 18.28], [27.1, 17.25], [22.36, 16.99], [20.01, 17.66], [17.99, 18.81], [16.27, 20.04], [14.53, 22.37], [13.89, 24.53], [13.47, 26.96], [13.55, 29.46], [14.03, 31.93], [15.23, 34.65], [16.65, 36.26], [18.96, 37.69], [20.96, 38.95], [23.37, 39.07], [25.47, 39.02]];
 export const E = PLACES.length, PROF = E, TOUS = E+1;
 const CX = PLACES.reduce((s, p) => s+p[0], 0)/E, CZ = PLACES.reduce((s, p) => s+p[1], 0)/E, PI = Math.PI; export const CENTRE = [CX, CZ];
 const li = (a, b, x) => { x = Math.min(1, Math.max(0, (x-a)/(b-a))); return x*x*(3-2*x); }, mx = (a, b, t) => a+(b-a)*t, m3 = (a, b, t) => a.map((v, i) => mx(v, b[i], t)), al = (i, k) => { const s = Math.sin(i*127.1+k*311.7)*43758.5453; return s-Math.floor(s); };

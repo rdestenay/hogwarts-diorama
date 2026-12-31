@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { U } from './common.js';
 import { bordsSolBleu, solDessine } from './modelled_ground.js';
-import { Masse, VERSION, emballe, deballe } from './masses.js';
+import { Masse, VERSION, emballe, deballe, tranche } from './masses.js';
 import { Ruines, RUINE_GLSL, RANG } from './ruin.js';
 import { Passage, UP, PA_BASE, PA_PARS, PA_COUCHE, PA_LUM, horaire, carteTemps, T0, T1 } from './world_change.js';          // PASSAGE : film passage, one time per block
 const f = (v = 0) => ({ value: v }), M = 1/293, NM = 40;
@@ -207,12 +207,12 @@ void main(){vec4 gg=texture2D(tG,vU);float g=texture2D(tS,vU).r,m=-1e3,s=0.;if(g
     this.moellon ??= this.equipe(new THREE.MeshStandardMaterial({ roughness: 1, color: '#7d7468', name: 'moellon moldu' }), 'mo_moellon', { vPars: BASE, vCorps: 'transformed*=smoothstep(.35,1.,moldu((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz*293.));', couleur: 'diffuseColor.rgb=mix(diffuseColor.rgb,BLANC,uNeige*.9*smoothstep(.4,.7,normalize(cross(dFdx(relM),dFdy(relM))).y));' }); const b = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, .8, 1), this.moellon, S.length), Q = new THREE.Quaternion(), E = new THREE.Euler(); S.forEach(([x, y, z, t, a], i) => b.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, y+.12*t*M3, z), Q.setFromEuler(E.set(.35*Math.sin(a*3), a, .3*Math.cos(a*5))), new THREE.Vector3(t*M3, t*M3, t*M3)))); b.name = 'moellons'; b.castShadow = b.receiveShadow = true; b.raycast = () => {}; b.computeBoundingSphere(); gr.add(b); return gr;
   }
   // earth under the paving that stood on a retaining wall : without the wall the terrace keeps its earth, which ends in a bank. Follows the paving found by sansAppui
-  terrasses(D, w0, h0, C) {
-    const { w, h, y: Y } = this.pave ?? {}, V = 1e4; if (!w) return null; const sol = (i, j) => D[4*(Math.min(h0-1, Math.floor((j+.5)/h*h0))*w0+Math.min(w0-1, Math.floor((i+.5)/w*w0)))+1]; let A = Y;
-    for (let k = 0; k < 3; k++) { const B = A.slice(); for (let j = 1; j < h-1; j++) for (let i = 1; i < w-1; i++) { const c = j*w+i; if (A[c] < V) continue; let n = 0, m = V; for (const d of [1, -1, w, -w, w+1, w-1, -w+1, -w-1]) if (A[c+d] < V) { n++; m = Math.min(m, A[c+d]); } if (n > 4 && m > sol(i, j)) B[c] = m; } A = B; }          // small gaps between two pavings
-    let T = Float32Array.from(A, v => v < V ? v-.12 : -V); for (let k = 0; k < 4; k++) { const B = T.slice(); for (let j = 1; j < h-1; j++) for (let i = 1; i < w-1; i++) { const c = j*w+i; if (T[c] > -V) continue; let m = -V; for (const d of [1, -1, w, -w]) m = Math.max(m, T[c+d]-1.3); const s = sol(i, j); if (m > s && m < s+4) B[c] = m; } T = B; }          // bank
+  async terrasses(D, w0, h0, C) {
+    const { w, h, y: Y } = this.pave ?? {}, V = 1e4; if (!w) return null; const cede = tranche(); const sol = (i, j) => D[4*(Math.min(h0-1, Math.floor((j+.5)/h*h0))*w0+Math.min(w0-1, Math.floor((i+.5)/w*w0)))+1]; let A = Y;
+    for (let k = 0; k < 3; k++) { const B = A.slice(); for (let j = 1; j < h-1; j++) { if (!(j & 7)) await cede(); for (let i = 1; i < w-1; i++) { const c = j*w+i; if (A[c] < V) continue; let n = 0, m = V; for (const d of [1, -1, w, -w, w+1, w-1, -w+1, -w-1]) if (A[c+d] < V) { n++; m = Math.min(m, A[c+d]); } if (n > 4 && m > sol(i, j)) B[c] = m; } } A = B; }          // small gaps between two pavings
+    let T = Float32Array.from(A, v => v < V ? v-.12 : -V); for (let k = 0; k < 4; k++) { const B = T.slice(); for (let j = 1; j < h-1; j++) { if (!(j & 7)) await cede(); for (let i = 1; i < w-1; i++) { const c = j*w+i; if (T[c] > -V) continue; let m = -V; for (const d of [1, -1, w, -w]) m = Math.max(m, T[c+d]-1.3); const s = sol(i, j); if (m > s && m < s+4) B[c] = m; } } T = B; }          // bank
     const P = [], I = [], n = new Map(), som = (i, j) => { const k = j*(w+1)+i; if (!n.has(k)) { let y = V, s = V, o = false; for (const [a, b] of [[i, j], [i-1, j], [i, j-1], [i-1, j-1]]) { const t = T[b*w+a]; s = Math.min(s, sol(a, b)); if (t > -V) y = Math.min(y, t); else o = true; } n.set(k, P.length/3); P.push(C.x+i/w*C.z, (o ? Math.max(s, y-6)-.5 : y)/293, C.y+j/h*C.w); } return n.get(k); };
-    for (let j = 1; j < h-1; j++) for (let i = 1; i < w-1; i++) if (T[j*w+i] > -V) { const a = som(i, j), b = som(i+1, j), c = som(i+1, j+1), d = som(i, j+1); I.push(a, c, b, a, d, c); } if (!I.length) return null; this.appui.terrasse = I.length/6;
+    for (let j = 1; j < h-1; j++) { if (!(j & 7)) await cede(); for (let i = 1; i < w-1; i++) if (T[j*w+i] > -V) { const a = som(i, j), b = som(i+1, j), c = som(i+1, j+1), d = som(i, j+1); I.push(a, c, b, a, d, c); } } if (!I.length) return null; this.appui.terrasse = I.length/6;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
     this.talus ??= this.equipe(new THREE.MeshStandardMaterial({ roughness: 1, color: '#4f5836', name: 'talus moldu' }), 'mo_talus', { vPars: BASE, vCorps: 'transformed.y-=(1.-smoothstep(.2,1.,moldu(transformed*293.)))*4./293.;', couleur: HERBE }); const m = new THREE.Mesh(g, this.talus); m.name = 'terrasses de la ruine'; m.receiveShadow = true; m.raycast = () => {}; return m;
   }

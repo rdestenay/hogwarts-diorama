@@ -5,12 +5,12 @@
 //   b.corrige(cam, ctl, dt, { libre }) after ctl.update() : soft stop ; returns true while the camera is still being brought back
 //   from afar the orbit stays above the tree tops ; close up (less than 30 m from what it looks at, fading out at 70 m) or when flying, only the ground, the walls and the trees stop the camera
 import { THREE, Y_LAC, va, liss } from './common.js';
-export const CENTRE = new THREE.Vector3(.42, -.07, -.12), CHAMP = { min: [-1.05, Y_LAC, -5.9], max: [1.42, .16, .95] };          // field of the target point : castle, stadium, flying lesson garden, whole lake
+export const CENTRE = new THREE.Vector3(.42, -.07, -.12), CHAMP = { min: [-1.05, Y_LAC, -5.9], max: [1.69, .16, 1.5] };          // field of the target point : castle, stadium, flying lesson garden, whole lake
 const m = 1/293, X0 = -3, Z0 = -7, PAS = .02, NX = 310, NZ = 470, RMAX = 2.6, PENTE = 2;
 const NORD = new THREE.Vector3(.16, -.07, -3.3), AXE = NORD.clone().sub(CENTRE), LAXE = AXE.lengthSq();          // the camera stays within RMAX of the segment CENTRE-NORD : free flight over the whole lake, up to the foot of the mountain that closes it (z -5.45)
 async function degonfle(r) { if (typeof DecompressionStream !== 'undefined') return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); const { unzlibSync } = await import('./lib/addons/libs/fflate.module.js'); return unzlibSync(new Uint8Array(await r.arrayBuffer())); }
 // box of the looked-at point when close up : the whole near map of the Forbidden Forest (east of the hut, deep south to the lair) ; the near terrain ends at x 1.7, z -1.7
-const EXPLORE = { min: [-1.05, Y_LAC, -5.9], max: [1.69, .16, .95] }, PROCHE = [30*m, 70*m];
+const EXPLORE = { min: [-1.05, Y_LAC, -5.9], max: [1.69, .16, 1.0] }, PROCHE = [30*m, 70*m];
 // clearance around a shown tree at relative height f (0 foot, 1 top), in units of its crown radius R, by kind (arbres.js : 0 conifer, 1 broadleaf, 2 holly, 3 Scots pine, 3.2 twisted oak, 3.4 spruce, 3.6 stump)
 // cones for the conifers and the holly (foliage down to the ground), ellipsoids from the first branches up for the others, the stump as a low drum ; plus a trunk everywhere below the top
 const COURONNE = s => s < .5 || s > 3.3 && s < 3.5 || Math.abs(s-2) < .1 ? [.08, 0] : s > 3.5 ? [0, 2] : s > 3.1 ? [.25, 1] : s > 2.9 ? [.55, 1] : [.35, 1];

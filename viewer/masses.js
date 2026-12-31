@@ -16,10 +16,14 @@ export function emballe(A, V, T, Y, emp, sol, pleins) {
   K.forEach((k, i) => { dv[i] = i ? k-K[i-1] : k; sv[i] = V.get(k); }); const pb = new Uint8Array(6*nv); po.forEach((x, i) => { const u = (x << 1 ^ x >> 15) & 65535; pb[i] = u & 255; pb[3*nv+i] = u >> 8; }); const D = [dv, T, Y, pb, ob, no, sv], h = { version: VERSION, empreinte: emp, sol, pleins, nq, nt, nk: K.length, nc: T.length, ton: Object.fromEntries(Object.entries(A.ton).map(([k, t]) => [k, t.map(x => +x.toPrecision(5))])), octets: D.reduce((n, a) => n+a.byteLength, 0) };
   return new Blob([new Uint32Array([new TextEncoder().encode(JSON.stringify(h)).length]), JSON.stringify(h), ...D], { type: 'application/octet-stream' });
 }
-export function deballe(h, buf) {
+// a long computation cut in slices of about 6 ms : the camera keeps moving meanwhile (the whole of it held one image 80 ms, three times that on a slower computer)
+export const tranche = () => { let t = performance.now(); return async () => { if (performance.now()-t > 6) { await new Promise(r => setTimeout(r, 14)); t = performance.now(); } }; };
+export async function deballe(h, buf) {
+  const cede = tranche();
   let o = 0; const lit = (C, n) => { const a = new C(buf, o, n); o += a.byteLength; return a; }, { nq, nt, nk, nc } = h, nv = 4*nq+3*nt, nf = nq+nt, dv = lit(Uint32Array, nk), T = lit(Float32Array, nc), Y = lit(Float32Array, nc), pb = lit(Uint8Array, 6*nv), po = Int16Array.from({ length: 3*nv }, (_, i) => { const u = pb[i] | pb[3*nv+i] << 8; return u >>> 1 ^ -(u & 1); }), ob = lit(Uint16Array, nf), no = lit(Int8Array, 3*nf), sv = lit(Uint8Array, nk), V = new Map();
-  let k = 0; for (let i = 0; i < nk; i++) V.set(k += dv[i], sv[i]); const position = new Float32Array(3*nv), normal = new Float32Array(3*nv), aUv = new Float32Array(4*nv), index = new Uint32Array(6*nq+3*nt); { const G = new Int16Array(3*nv); for (let c = 0; c < 3; c++) suite(nq, nt, (i, av, r) => { G[3*i+c] = po[c*nv+r]+(av < 0 ? 0 : G[3*av+c]); }); for (let i = 0; i < 3*nv; i++) position[i] = G[i]*PQ/S; }
-  let x = 0; for (let f = 0; f < nf; f++) { const q = f < nq, i = q ? 4*f : 4*nq+3*(f-nq), n = [0, 1, 2].map(c => no[c*nf+f]/127), plat = Math.abs(n[1]) > .5; for (let e = i; e < i+(q ? 4 : 3); e++) { normal.set(n, 3*e); const X = position[3*e]*S, Z = position[3*e+2]*S; aUv.set([(plat ? X : Z*n[0]-X*n[2])*UV, (plat ? Z : position[3*e+1]*S)*UV, ob[f], MT], 4*e); } index.set(q ? [i, i+1, i+2, i, i+2, i+3] : [i, i+1, i+2], x); x += q ? 6 : 3; }
+  await cede();
+  let k = 0; for (let i = 0; i < nk; i++) { V.set(k += dv[i], sv[i]); if (!(i & 4095)) await cede(); } await cede(); const position = new Float32Array(3*nv), normal = new Float32Array(3*nv), aUv = new Float32Array(4*nv), index = new Uint32Array(6*nq+3*nt); { const G = new Int16Array(3*nv); for (let c = 0; c < 3; c++) suite(nq, nt, (i, av, r) => { G[3*i+c] = po[c*nv+r]+(av < 0 ? 0 : G[3*av+c]); }); for (let i = 0; i < 3*nv; i++) position[i] = G[i]*PQ/S; } await cede();
+  let x = 0; for (let f = 0; f < nf; f++) { const q = f < nq, i = q ? 4*f : 4*nq+3*(f-nq), n = [0, 1, 2].map(c => no[c*nf+f]/127), plat = Math.abs(n[1]) > .5; for (let e = i; e < i+(q ? 4 : 3); e++) { normal.set(n, 3*e); const X = position[3*e]*S, Z = position[3*e+2]*S; aUv.set([(plat ? X : Z*n[0]-X*n[2])*UV, (plat ? Z : position[3*e+1]*S)*UV, ob[f], MT], 4*e); } index.set(q ? [i, i+1, i+2, i, i+2, i+3] : [i, i+1, i+2], x); x += q ? 6 : 3; if (!(f & 1023)) await cede(); }
   return { V, T, Y, pleins: h.pleins, A: { position, normal, aUv, index, ton: h.ton } };
 }
 export class Masse {

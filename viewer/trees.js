@@ -52,7 +52,7 @@ function ombre(t, un) { const g = new Geo(), R = R0[t], f = p => [V(0, 1, 0), .5
 const LOIN = H => Math.min(1.5, Math.max(.45, H/.045));
 // gnarled oaks (type 3.2, R083) : bare crooked branches do not survive the blend of two flat photos taken 60 degrees apart (they double and slide when the camera turns), so these few trees stay in volume TORS times farther
 // far trees as simplified real volumes (arbres_loin.js) ; ?arbloin=0 : flat photos as before ; ?arbpres= : range of the detailed trees (castle units) ; ?arbtl= : distance of the second level
-const QL = new URLSearchParams(location.search), LT = QL.get('arbloin') !== '0', DPRES = +(QL.get('arbpres') ?? .45), DTL = +(QL.get('arbtl') ?? 1), KBAS = +(QL.get('arbkb') ?? .8), SBAS = (QL.get('arbsn') ?? '.7,1.6').split(',').map(Number) /* low quality */;
+const QL = new URLSearchParams(location.search), LT = QL.get('arbloin') !== '0', DPRES = +(QL.get('arbpres') ?? .45), DTL = +(QL.get('arbtl') ?? 1), KBAS = +(QL.get('arbkb') ?? .8), SBAS = (QL.get('arbsn') ?? '.45,1').split(',').map(Number) /* low quality */;
 const TORS = 1 /* was 6 for the flat photos ; far trees are real volumes now, and the many oaks overflowed the detailed set : some vanished when the camera turned (R116) */, tors = t => t > 3.1 && t < 3.3, CAPT_ = i => i === 22 || i === 23 ? 640 : CAP;
 // R091 : every tree of the castle hill stays a real volume, whatever the distance (a flat photo always turns with the camera). Circle around the castle, range in castle units (0 : off, used by the reflection)
 // R095 : everywhere else, the switch to the flat photo is pushed back to PRES (150 m, castle units), where the turn is a few pixels
